@@ -311,13 +311,20 @@ func main() {
 		log.Printf("[CLIENT] VK application %s, from the configuration", *vkClientID)
 	}
 
+	// From the environment only, never an argument: it is a whole VK login.
+	vkSessionCookie = strings.TrimSpace(os.Getenv("QWDTT_VK_COOKIE"))
+	authMode := activeVkAuthMode
+	if vkSessionCookie != "" {
+		authMode = "logged-in session"
+	}
+
 	hashes := ParseHashes(*vkHash)
 	if *checkHashes {
 		if len(hashes) == 0 {
 			log.Fatal("[CHECK] -vk with a list of hashes is required")
 		}
-		log.Printf("[CLIENT] VK auth mode: %s (hash-check)", activeVkAuthMode)
-		if activeVkAuthMode == "anonymous" {
+		log.Printf("[CLIENT] VK auth mode: %s (hash-check)", authMode)
+		if authMode == "anonymous" {
 			log.Printf("[CLIENT] VK anon path: %s", activeVkAnonPath)
 		}
 		log.Printf("[CLIENT] Captcha mode: %s", activeCaptchaMode)
@@ -325,8 +332,8 @@ func main() {
 		return
 	}
 
-	log.Printf("[CLIENT] VK auth mode: %s", activeVkAuthMode)
-	if activeVkAuthMode == "anonymous" {
+	log.Printf("[CLIENT] VK auth mode: %s", authMode)
+	if authMode == "anonymous" {
 		log.Printf("[CLIENT] VK anon path: %s", activeVkAnonPath)
 	}
 

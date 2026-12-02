@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/cipher"
+	"errors"
 	"log"
 	"math/rand"
 	"net"
@@ -104,7 +105,7 @@ func WorkerGroup(
 		// it is caught by type or it retries for ever.
 		errStr := err.Error()
 		_, deadCall := asCallUnavailableError(err)
-		if deadCall ||
+		if deadCall || errors.Is(err, errVKSessionRejected) ||
 			strings.Contains(errStr, "хеш мёртв") ||
 			strings.Contains(errStr, "FATAL_AUTH") {
 			log.Printf("[GROUP #%d] Fatal credentials error: %v", groupID, err)

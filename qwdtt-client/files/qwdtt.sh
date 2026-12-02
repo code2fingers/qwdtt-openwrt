@@ -162,6 +162,7 @@ proto_qwdtt_init_config() {
 	proto_config_add_string  "config_file"
 	proto_config_add_string  "vk_client_id"
 	proto_config_add_string  "vk_client_secret"
+	proto_config_add_string  "vk_cookie"
 	proto_config_add_int     "rate_down"
 	proto_config_add_int     "rate_up"
 	proto_config_add_boolean "no_dtls"
@@ -191,11 +192,11 @@ QWDTT_PEER_PORT_wireguard=56000
 proto_qwdtt_setup() {
 	local config="$1"
 	local mode peer_host peer_port listen_port password device_id workers go_dns obfs
-	local captcha_mode vk_auth vk_anon_path vk_creds_file vk_client_id vk_client_secret
+	local captcha_mode vk_auth vk_anon_path vk_creds_file vk_client_id vk_client_secret vk_cookie
 	local config_file rate_down rate_up no_dtls turn_tcp hashes ip4table defaultroute owner
 
 	json_get_vars mode peer_host peer_port listen_port password device_id workers go_dns obfs \
-		captcha_mode vk_auth vk_anon_path vk_creds_file vk_client_id vk_client_secret \
+		captcha_mode vk_auth vk_anon_path vk_creds_file vk_client_id vk_client_secret vk_cookie \
 		config_file rate_down rate_up no_dtls turn_tcp
 
 	mode="${mode:-rawtun}"
@@ -317,6 +318,7 @@ proto_qwdtt_setup() {
 	[ -z "$password" ] || proto_export "QWDTT_PASSWORD=$password"
 	[ -z "$vk_client_id" ] || proto_export "QWDTT_VK_CLIENT_ID=$vk_client_id"
 	[ -z "$vk_client_secret" ] || proto_export "QWDTT_VK_CLIENT_SECRET=$vk_client_secret"
+	[ -z "$vk_cookie" ] || proto_export "QWDTT_VK_COOKIE=$vk_cookie"
 
 	# Written out rather than as a shell default, because the fallback is one
 	# port per mode rather than one port. The two are named above.

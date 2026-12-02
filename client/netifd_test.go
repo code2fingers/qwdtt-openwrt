@@ -71,6 +71,7 @@ func TestNetifdErrorCode(t *testing.T) {
 		{(&CallUnavailableError{Code: 954}).Error(), "QWDTT_HASH_DEAD"},
 		// Not dead, and a new hash would not help: VK wants a logged-in user.
 		{(&CallUnavailableError{Code: 9005, Message: "Call requires auth: anonymous calls are disabled"}).Error(), "QWDTT_CALL_LOGIN_REQUIRED"},
+		{errVKSessionRejected.Error(), "QWDTT_VK_LOGIN_REJECTED"},
 		{"TURN Allocate: error 401", ""},
 		{"", ""},
 	}

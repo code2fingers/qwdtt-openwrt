@@ -285,7 +285,8 @@ function dropSection(name) {
 	[ 'QWDTT_DEVICE_MISMATCH',  _('Password is bound to another device ID: use a separate one') ],
 	[ 'QWDTT_AUTH_FAILED',      _('The server refused this tunnel: check password and device ID') ],
 	[ 'QWDTT_HASH_DEAD',        _('The VK call behind this hash is closed. Replace the hash.') ],
-	[ 'QWDTT_CALL_LOGIN_REQUIRED', _('VK lets only logged-in users into this call, not anonymous ones') ],
+	[ 'QWDTT_CALL_LOGIN_REQUIRED', _('VK lets only logged-in users into this call: set a VK session cookie') ],
+	[ 'QWDTT_VK_LOGIN_REJECTED', _('VK no longer accepts the session cookie: log in again and replace it') ],
 	/* The one refusal the server cannot state. Every packet is sealed with a
 	   key derived from the connection password, so a wrong one leaves the
 	   server unable to read the request at all: it has nothing to refuse and
@@ -549,6 +550,10 @@ return network.registerProtocol('qwdtt', {
 			_('Connection password, as set on the server.'));
 		o.password = true;
 		o.rmempty = false;
+
+		o = s.taboption('qwdtt', form.Value, 'vk_cookie', _('VK session cookie'),
+			_('For calls that admit only logged-in users: the Cookie header a browser logged in to VK sends to login.vk.ru, with remixsid and p in it. Best from an account of its own.'));
+		o.password = true;
 
 		o = s.taboption('qwdtt', form.DynamicList, 'hash', _('Hashes'),
 			_('A %d-character hash or a VK call link. At least one is required.').format(HASH_LEN));

@@ -191,8 +191,11 @@ msgstr "Сервер отказал туннелю: проверьте паро�
 msgid "The VK call behind this hash is closed. Replace the hash."
 msgstr "Звонок VK, которому принадлежит этот хеш, закрыт. Замените хеш."
 
-msgid "VK lets only logged-in users into this call, not anonymous ones"
-msgstr "VK пускает в этот звонок только вошедших в аккаунт, а не анонимов"
+msgid "VK lets only logged-in users into this call: set a VK session cookie"
+msgstr "В этот звонок VK пускает только вошедших: задайте cookie сессии VK"
+
+msgid "VK no longer accepts the session cookie: log in again and replace it"
+msgstr "VK больше не принимает cookie сессии: войдите заново и замените ее"
 
 msgid "The server did not answer: check the address, port and password"
 msgstr "Сервер не ответил: проверьте адрес, порт и пароль"
@@ -229,3 +232,9 @@ msgstr "Ссылку не удалось разобрать: %s"
 
 msgid "The link names port 56002: links made on the admin screen of the app put the admin API port there, not a tunnel port. The default %s is used."
 msgstr "В ссылке порт 56002: ссылки из админ-экрана приложения указывают там порт админ-API, а не туннеля. Используется порт по умолчанию %s."
+
+msgid "VK session cookie"
+msgstr "Cookie сессии VK"
+
+msgid "For calls that admit only logged-in users: the Cookie header a browser logged in to VK sends to login.vk.ru, with remixsid and p in it. Best from an account of its own."
+msgstr "Для звонков, куда пускают только вошедших в аккаунт: заголовок Cookie, который браузер с выполненным входом в VK отправляет на login.vk.ru, с remixsid и p. Лучше от отдельного аккаунта."
