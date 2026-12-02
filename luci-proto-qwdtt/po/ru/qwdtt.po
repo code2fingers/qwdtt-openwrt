@@ -191,6 +191,9 @@ msgstr "Сервер отказал туннелю: проверьте паро�
 msgid "The VK call behind this hash is closed. Replace the hash."
 msgstr "Звонок VK, которому принадлежит этот хеш, закрыт. Замените хеш."
 
+msgid "VK lets only logged-in users into this call, not anonymous ones"
+msgstr "VK пускает в этот звонок только вошедших в аккаунт, а не анонимов"
+
 msgid "The server did not answer: check the address, port and password"
 msgstr "Сервер не ответил: проверьте адрес, порт и пароль"
 

@@ -69,6 +69,8 @@ func TestNetifdErrorCode(t *testing.T) {
 		// map to the same code or the group would retry it for ever.
 		{(&CallUnavailableError{Code: 951, Message: "call not found"}).Error(), "QWDTT_HASH_DEAD"},
 		{(&CallUnavailableError{Code: 954}).Error(), "QWDTT_HASH_DEAD"},
+		// Not dead, and a new hash would not help: VK wants a logged-in user.
+		{(&CallUnavailableError{Code: 9005, Message: "Call requires auth: anonymous calls are disabled"}).Error(), "QWDTT_CALL_LOGIN_REQUIRED"},
 		{"TURN Allocate: error 401", ""},
 		{"", ""},
 	}

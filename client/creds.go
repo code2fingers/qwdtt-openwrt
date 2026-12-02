@@ -37,8 +37,9 @@ var vkCredentialsList = []VKCredentials{
 }
 
 // CallUnavailableError is a non-retryable VK error about the call/link itself:
-// the call was ended/deleted or the join link is invalid. Retrying another
-// client_id or solving captcha cannot fix this.
+// the call was ended/deleted, the join link is invalid, or the call refuses
+// anonymous participants. Retrying another client_id or solving captcha cannot
+// fix this.
 type CallUnavailableError struct {
 	Code    int
 	Message string
@@ -47,6 +48,11 @@ type CallUnavailableError struct {
 func (e *CallUnavailableError) Error() string {
 	if e == nil {
 		return "VK call is unavailable"
+	}
+	// A live call that refuses anonymous participants: a new hash does not
+	// help when VK refuses every call, so this must not read as a dead one.
+	if e.Code == 960 || e.Code == 9005 {
+		return fmt.Sprintf("VK call requires a VK login: %s (error_code=%d)", e.Message, e.Code)
 	}
 	if e.Message != "" {
 		return fmt.Sprintf("VK call is unavailable: %s (error_code=%d)", e.Message, e.Code)

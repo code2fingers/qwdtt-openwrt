@@ -55,6 +55,7 @@ var netifdErrors = []struct{ contains, code string }{
 	{"wrong connection password", "QWDTT_WRONG_PASSWORD"},
 	{"хеш мёртв", "QWDTT_HASH_DEAD"},
 	{"VK call is unavailable", "QWDTT_HASH_DEAD"},
+	{"VK call requires a VK login", "QWDTT_CALL_LOGIN_REQUIRED"},
 	{"FATAL_AUTH", "QWDTT_AUTH_FAILED"},
 }
 
