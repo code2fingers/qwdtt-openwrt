@@ -74,6 +74,9 @@ func (s *vkSession) post(step, endpoint string, form neturl.Values, bearer strin
 		return nil, fmt.Errorf("%s: %w", step, err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("%s: HTTP %d", step, resp.StatusCode)
+	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", step, err)
@@ -92,10 +95,13 @@ func (s *vkSession) webToken() (string, error) {
 		return "", err
 	}
 	token, _ := extractVKCallsStr(resp, "data", "access_token")
-	if token == "" {
+	if token != "" {
+		return token, nil
+	}
+	if info, _ := resp["error_info"].(string); info == "unauthorized" {
 		return "", errVKSessionRejected
 	}
-	return token, nil
+	return "", fmt.Errorf("web_token: no access token in the answer")
 }
 
 func (s *vkSession) api(token, method string) (map[string]interface{}, error) {

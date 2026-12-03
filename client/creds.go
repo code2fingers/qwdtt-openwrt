@@ -78,6 +78,8 @@ func fatalCallError(resp map[string]interface{}) *CallUnavailableError {
 	switch {
 	case code == 951, code == 954:
 		// VKCalls messages.*: call not found / invalid join link.
+	case code == 960:
+		// VKCalls: a live call that refuses anonymous participants.
 	case code >= 9000 && code <= 9999:
 		// Legacy calls.getAnonymousToken call-domain errors.
 	default:

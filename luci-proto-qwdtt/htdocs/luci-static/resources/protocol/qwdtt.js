@@ -432,9 +432,15 @@ function askVK(section, section_id, cookie, action) {
 	});
 }
 
+/* One header line: a line break pasted into the box would break the request
+   the cookie is sent in. */
+function oneLine(cookie) {
+	return String(cookie || '').replace(/\s*\n\s*/g, ' ').trim();
+}
+
 function formCookie(section, section_id) {
 	var v = section.formvalue(section_id, 'vk_cookie');
-	return (v != null ? v : uci.get('network', section_id, 'vk_cookie') || '').trim();
+	return oneLine(v != null ? v : uci.get('network', section_id, 'vk_cookie'));
 }
 
 function vkNote(text, color) {
@@ -455,7 +461,7 @@ function cookieStatus(section, section_id, node, saved) {
 	var asked;
 
 	function check(cookie) {
-		cookie = (cookie || '').trim();
+		cookie = oneLine(cookie);
 		asked = cookie;
 		if (!cookie) {
 			L.dom.content(status, cookieState({ active: false }));
@@ -653,11 +659,8 @@ return network.registerProtocol('qwdtt', {
 			_('VK cookies for non-anonymous calls, which a browser logged in to VK sends to login.vk.ru (they can be copied from the requests in the browser DevTools).'));
 		o.rows = 3;
 		o.wrap = true;
-		/* One header line: a line break pasted into the box would break the
-		   request it is sent in. */
 		o.write = function(section_id, value) {
-			return form.TextValue.prototype.write.call(this, section_id,
-				value.replace(/\s*\n\s*/g, ' ').trim());
+			return form.TextValue.prototype.write.call(this, section_id, oneLine(value));
 		};
 		o.renderWidget = function(section_id, option_index, cfgvalue) {
 			return cookieStatus(this.section, section_id,

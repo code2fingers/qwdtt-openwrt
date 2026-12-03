@@ -151,6 +151,11 @@ func WorkerGroup(
 		u, p, urls, refreshErr := GetCreds(ctx, hash, credStreamID)
 		if refreshErr != nil {
 			log.Printf("[TURN] Could not refresh credentials after %s: %v", reason, refreshErr)
+			// The session can expire while the tunnel runs; the startup check
+			// above is the only other place that would say so.
+			if errors.Is(refreshErr, errVKSessionRejected) {
+				notifyNetifdError(refreshErr.Error())
+			}
 			return false
 		}
 
