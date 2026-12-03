@@ -191,6 +191,12 @@ msgstr "Сервер отказал туннелю: проверьте паро�
 msgid "The VK call behind this hash is closed. Replace the hash."
 msgstr "Звонок VK, которому принадлежит этот хеш, закрыт. Замените хеш."
 
+msgid "VK lets only logged-in users into this call: set a VK session cookie"
+msgstr "В этот звонок VK пускает только вошедших: задайте cookie сессии VK"
+
+msgid "VK no longer accepts the session cookie: log in again and replace it"
+msgstr "VK больше не принимает cookie сессии: войдите заново и замените ее"
+
 msgid "The server did not answer: check the address, port and password"
 msgstr "Сервер не ответил: проверьте адрес, порт и пароль"
 
@@ -226,3 +232,36 @@ msgstr "Ссылку не удалось разобрать: %s"
 
 msgid "The link names port 56002: links made on the admin screen of the app put the admin API port there, not a tunnel port. The default %s is used."
 msgstr "В ссылке порт 56002: ссылки из админ-экрана приложения указывают там порт админ-API, а не туннеля. Используется порт по умолчанию %s."
+
+msgid "VK session cookie"
+msgstr "Cookie сессии VK"
+
+msgid "VK cookies for non-anonymous calls, which a browser logged in to VK sends to login.vk.ru (they can be copied from the requests in the browser DevTools)."
+msgstr "VK-cookies для создания неанонимных звонков, которые браузер с выполненным входом в VK отправляет на login.vk.ru (можно скопировать из запросов в DevTools браузера)."
+
+msgid "VK cookies are active"
+msgstr "VK-cookies активны"
+
+msgid "VK cookies are not active"
+msgstr "VK-cookies не активны"
+
+msgid "Could not ask VK about the cookies: %s"
+msgstr "Не удалось проверить VK-cookies: %s"
+
+msgid "Checking the VK cookies…"
+msgstr "Проверка VK-cookies…"
+
+msgid "Create a VK call"
+msgstr "Создать звонок VK"
+
+msgid "Creating a VK call…"
+msgstr "Создание звонка VK…"
+
+msgid "With a VK session cookie: any number up to %d per hash."
+msgstr "С cookie сессии VK: любое число до %d на хеш."
+
+msgid "VK creates calls only so often: try again in a minute"
+msgstr "VK не дает создавать звонки так часто: повторите через минуту"
+
+msgid "VK did not create a call: %s"
+msgstr "VK не создал звонок: %s"

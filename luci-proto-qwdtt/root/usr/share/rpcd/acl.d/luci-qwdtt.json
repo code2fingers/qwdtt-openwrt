@@ -11,6 +11,11 @@
 				"/bin/ping": [ "exec" ]
 			},
 			"uci": [ "network" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.qwdtt": [ "vkSession" ]
+			}
 		}
 	}
 }

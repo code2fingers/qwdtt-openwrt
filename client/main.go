@@ -210,10 +210,15 @@ func main() {
 	rawTunSelfTest := flag.String("rawtun-self-test", "", "create a temporary OpenWrt RAW TUN with this IPv4 address")
 	rawTunSelfTestDuration := flag.Duration("rawtun-self-test-duration", 5*time.Second, "temporary RAW TUN self-test duration")
 	parseLinkOnly := flag.Bool("parse-link", false, "read a qwdtt:// or wdtt:// link on stdin, print its settings for -mode (and -notls) as JSON, and exit")
+	vkSessionAction := flag.String("vk-session", "", "read a VK session cookie on stdin, then check it (check) or start a VK call with it (new-call), print the result as JSON, and exit")
 
 	flag.Parse()
 	if *parseLinkOnly {
 		os.Exit(runParseLink(*connMode, *noDTLS))
+	}
+	if *vkSessionAction != "" {
+		setupGlobalResolver(*goDNS)
+		os.Exit(runVKSession(*vkSessionAction))
 	}
 
 	// STDIN for PAUSE/RESUME/STOP and CAPTCHA_RESULT. Not before -parse-link
@@ -311,13 +316,20 @@ func main() {
 		log.Printf("[CLIENT] VK application %s, from the configuration", *vkClientID)
 	}
 
+	// From the environment only, never an argument: it is a whole VK login.
+	vkSessionCookie = strings.TrimSpace(os.Getenv("QWDTT_VK_COOKIE"))
+	authMode := activeVkAuthMode
+	if vkSessionCookie != "" {
+		authMode = "logged-in session"
+	}
+
 	hashes := ParseHashes(*vkHash)
 	if *checkHashes {
 		if len(hashes) == 0 {
 			log.Fatal("[CHECK] -vk with a list of hashes is required")
 		}
-		log.Printf("[CLIENT] VK auth mode: %s (hash-check)", activeVkAuthMode)
-		if activeVkAuthMode == "anonymous" {
+		log.Printf("[CLIENT] VK auth mode: %s (hash-check)", authMode)
+		if authMode == "anonymous" {
 			log.Printf("[CLIENT] VK anon path: %s", activeVkAnonPath)
 		}
 		log.Printf("[CLIENT] Captcha mode: %s", activeCaptchaMode)
@@ -325,8 +337,8 @@ func main() {
 		return
 	}
 
-	log.Printf("[CLIENT] VK auth mode: %s", activeVkAuthMode)
-	if activeVkAuthMode == "anonymous" {
+	log.Printf("[CLIENT] VK auth mode: %s", authMode)
+	if authMode == "anonymous" {
 		log.Printf("[CLIENT] VK anon path: %s", activeVkAnonPath)
 	}
 
@@ -364,6 +376,10 @@ func main() {
 			log.Printf("[CLIENT] VK account: TURN quota ~%d relays per session, streams %d -> %d", accountMaxWorkers, *numW, accountMaxWorkers)
 			*numW = accountMaxWorkers
 		}
+		if *numW < 1 {
+			*numW = 1
+		}
+	} else if vkSessionCookie != "" {
 		if *numW < 1 {
 			*numW = 1
 		}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/cipher"
+	"errors"
 	"log"
 	"math/rand"
 	"net"
@@ -104,7 +105,7 @@ func WorkerGroup(
 		// it is caught by type or it retries for ever.
 		errStr := err.Error()
 		_, deadCall := asCallUnavailableError(err)
-		if deadCall ||
+		if deadCall || errors.Is(err, errVKSessionRejected) ||
 			strings.Contains(errStr, "хеш мёртв") ||
 			strings.Contains(errStr, "FATAL_AUTH") {
 			log.Printf("[GROUP #%d] Fatal credentials error: %v", groupID, err)
@@ -150,6 +151,11 @@ func WorkerGroup(
 		u, p, urls, refreshErr := GetCreds(ctx, hash, credStreamID)
 		if refreshErr != nil {
 			log.Printf("[TURN] Could not refresh credentials after %s: %v", reason, refreshErr)
+			// The session can expire while the tunnel runs; the startup check
+			// above is the only other place that would say so.
+			if errors.Is(refreshErr, errVKSessionRejected) {
+				notifyNetifdError(refreshErr.Error())
+			}
 			return false
 		}
 
