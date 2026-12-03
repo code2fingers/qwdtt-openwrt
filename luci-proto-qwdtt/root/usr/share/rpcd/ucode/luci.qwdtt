@@ -20,10 +20,11 @@ import { lsdir, open, popen, mkdir, writefile, unlink } from 'fs';
 
 const RUNDIR = '/var/run/qwdtt';
 
-// The link carries the connection password, so it reaches the client through a
-// file in a directory only root can enter, not on a command line anyone can list.
+// A link carries the connection password and a VK cookie is a whole VK login,
+// so they reach the client through a file in a directory only root can enter,
+// not on a command line anyone can list.
 // Under /var/run, where only root can create it: in /tmp anyone could first.
-const LINKDIR = '/var/run/qwdtt-link';
+const SECRETDIR = '/var/run/qwdtt-secret';
 
 function numbers(path, want) {
 	const fd = open(path, 'r');
@@ -121,9 +122,9 @@ const methods = {
 		args: { link: '', mode: '', no_dtls: false },
 		call: function(req) {
 			const mode = (req.args?.mode == 'wireguard') ? 'vpn' : 'rawtun';
-			const path = `${LINKDIR}/link`;
+			const path = `${SECRETDIR}/link`;
 
-			mkdir(LINKDIR, 0700);
+			mkdir(SECRETDIR, 0700);
 			writefile(path, `${req.args?.link ?? ''}`);
 			const proc = popen(`/usr/bin/qwdtt-client -parse-link -mode ${mode}` +
 				(req.args?.no_dtls ? ' -notls' : '') + ` < ${path} 2>&1`);
@@ -139,6 +140,34 @@ const methods = {
 				return { error: split(text, '\n')[0] };
 
 			return { settings: settings };
+		}
+	},
+
+	// Whether VK accepts a session cookie (action check), or a new call
+	// started with it (action new-call). Asked through the resolver the tunnel
+	// would use.
+	vkSession: {
+		args: { cookie: '', action: '', go_dns: '' },
+		call: function(req) {
+			const action = (req.args?.action == 'new-call') ? 'new-call' : 'check';
+			const dns = `${req.args?.go_dns ?? ''}`;
+			const path = `${SECRETDIR}/cookie`;
+
+			mkdir(SECRETDIR, 0700);
+			writefile(path, `${req.args?.cookie ?? ''}`);
+			const proc = popen(`/usr/bin/qwdtt-client -vk-session ${action}` +
+				((dns && index(dns, "'") < 0) ? ` -go-dns '${dns}'` : '') + ` < ${path} 2>&1`);
+			const lines = split(trim(proc?.read('all') ?? ''), '\n');
+			const status = proc?.close();
+			unlink(path);
+
+			// The client logs before it answers, so the answer is the last line.
+			const last = lines[length(lines) - 1];
+			let answer;
+			if (status == 0) {
+				try { answer = json(last); } catch (e) {}
+			}
+			return answer ?? { error: last };
 		}
 	}
 };

@@ -236,5 +236,32 @@ msgstr "В ссылке порт 56002: ссылки из админ-экран�
 msgid "VK session cookie"
 msgstr "Cookie сессии VK"
 
-msgid "For calls that admit only logged-in users: the Cookie header a browser logged in to VK sends to login.vk.ru, with remixsid and p in it. Best from an account of its own."
-msgstr "Для звонков, куда пускают только вошедших в аккаунт: заголовок Cookie, который браузер с выполненным входом в VK отправляет на login.vk.ru, с remixsid и p. Лучше от отдельного аккаунта."
+msgid "VK cookies for non-anonymous calls, which a browser logged in to VK sends to login.vk.ru (they can be copied from the requests in the browser DevTools)."
+msgstr "VK-cookies для создания неанонимных звонков, которые браузер с выполненным входом в VK отправляет на login.vk.ru (можно скопировать из запросов в DevTools браузера)."
+
+msgid "VK cookies are active"
+msgstr "VK-cookies активны"
+
+msgid "VK cookies are not active"
+msgstr "VK-cookies не активны"
+
+msgid "Could not ask VK about the cookies: %s"
+msgstr "Не удалось проверить VK-cookies: %s"
+
+msgid "Checking the VK cookies…"
+msgstr "Проверка VK-cookies…"
+
+msgid "Create a VK call"
+msgstr "Создать звонок VK"
+
+msgid "Creating a VK call…"
+msgstr "Создание звонка VK…"
+
+msgid "With a VK session cookie: any number up to %d per hash."
+msgstr "С cookie сессии VK: любое число до %d на хеш."
+
+msgid "VK creates calls only so often: try again in a minute"
+msgstr "VK не дает создавать звонки так часто: повторите через минуту"
+
+msgid "VK did not create a call: %s"
+msgstr "VK не создал звонок: %s"

@@ -80,7 +80,7 @@ function load(uci, formvalues) {
 	};
 
 	const form = {};
-	[ 'Flag', 'Value', 'ListValue', 'DynamicList', 'DummyValue' ].forEach(k => {
+	[ 'Flag', 'Value', 'TextValue', 'ListValue', 'DynamicList', 'DummyValue' ].forEach(k => {
 		form[k] = function() {};
 		form[k].prototype = { write() {}, renderWidget() { return {}; } };
 	});
@@ -272,6 +272,22 @@ function check(what, got, want) {
 	no('a VK account refuses 9', '9', 4, 'account');
 	ok('and is not held to whole groups', '3', 4, 'account');
 
+	// A session cookie: about 20 sessions per call for the account, any count.
+	{
+		const withCookie = (workers, hashCount) => {
+			const uci = makeUci();
+			uci.add('network', 'interface', 'qwdtt0');
+			uci.set('network', 'qwdtt0', 'ip4table', '51820');
+			const opts = load(uci, { hash: H(hashCount), vk_cookie: 'remixsid=r; p=s' });
+			return opts.workers.validate('qwdtt0', workers);
+		};
+		check('a cookie allows 4 on one hash', withCookie('4', 1), true);
+		check('a cookie allows 18 on one hash', withCookie('18', 1), true);
+		check('a cookie refuses 19 on one hash', typeof withCookie('19', 1), 'string');
+		check('a cookie refuses 27 on one hash', typeof withCookie('27', 1), 'string');
+		check('a cookie allows 36 on two hashes', withCookie('36', 2), true);
+	}
+
 	// The hash list and the workers field share a tab, so the hash formvalue
 	// is normally present - but when that widget is not instantiated it is
 	// undefined, and the ceiling was then taken from one hash, refusing a
@@ -316,7 +332,7 @@ function check(what, got, want) {
 		}
 	};
 	const form = {};
-	[ 'Flag', 'Value', 'ListValue', 'DynamicList', 'DummyValue' ].forEach(k => {
+	[ 'Flag', 'Value', 'TextValue', 'ListValue', 'DynamicList', 'DummyValue' ].forEach(k => {
 		form[k] = function() {};
 		form[k].prototype = { write() {}, renderWidget() { return {}; } };
 	});

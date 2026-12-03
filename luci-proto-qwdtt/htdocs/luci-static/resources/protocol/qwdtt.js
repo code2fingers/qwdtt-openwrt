@@ -110,19 +110,26 @@ var B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' +
    apply it: one call sustains three groups before the relay quota starts
    refusing allocations with error 486, so the real limit is 27 per hash and
    more hashes are what buys more workers. The Android client of this protocol
-   computes it the same way, in SettingsStore.maxAnonymousWorkers. */
+   computes it the same way, in SettingsStore.maxAnonymousWorkers.
+
+   With a VK session cookie every worker is a session of the one account, and
+   VK gives an account about 20 of them per call: 18 per hash, in any count. */
 
 var WORKERS_PER_GROUP = 9;
 var GROUPS_PER_HASH = 3;
 var MAX_HASHES = 4;
 var ACCOUNT_MAX_WORKERS = 4;
+var SESSION_WORKERS_PER_HASH = 18;
 
-function workerCeiling(hashCount, accountMode) {
+function workersPerHash(session) {
+	return session ? SESSION_WORKERS_PER_HASH : WORKERS_PER_GROUP * GROUPS_PER_HASH;
+}
+
+function workerCeiling(hashCount, accountMode, session) {
 	if (accountMode)
 		return ACCOUNT_MAX_WORKERS;
 
-	return Math.min(Math.max(hashCount, 1), MAX_HASHES) *
-		WORKERS_PER_GROUP * GROUPS_PER_HASH;
+	return Math.min(Math.max(hashCount, 1), MAX_HASHES) * workersPerHash(session);
 }
 
 /* ---- descriptions --------------------------------------------------------
@@ -405,6 +412,97 @@ function importField(section, section_id) {
 	return E('div', [ link, E('div', { 'style': 'margin-top:4px' }, [ button ]), status ]);
 }
 
+/* ---- the VK account behind a session cookie ----------------------------
+   Asked of VK by the client on the router, with the cookie in the form
+   rather than the saved one, so a pasted cookie is judged before Save. */
+
+var callVKSession = rpc.declare({
+	object: 'luci.qwdtt',
+	method: 'vkSession',
+	params: [ 'cookie', 'action', 'go_dns' ]
+});
+
+function askVK(section, section_id, cookie, action) {
+	var dns = section.formvalue(section_id, 'go_dns');
+	if (dns == null)
+		dns = uci.get('network', section_id, 'go_dns');
+
+	return callVKSession(cookie, action, dns || '').catch(function(e) {
+		return { error: e.message };
+	});
+}
+
+function formCookie(section, section_id) {
+	var v = section.formvalue(section_id, 'vk_cookie');
+	return (v != null ? v : uci.get('network', section_id, 'vk_cookie') || '').trim();
+}
+
+function vkNote(text, color) {
+	return E('div', { 'style': 'margin-top:4px' + (color ? ';color:' + color : '') }, [ text ]);
+}
+
+function cookieState(res) {
+	if (res && res.active)
+		return vkNote('✔ ' + _('VK cookies are active'), '#2e7d32');
+	if (res && res.active === false)
+		return vkNote('✖ ' + _('VK cookies are not active'), '#c62828');
+	return vkNote(_('Could not ask VK about the cookies: %s').format((res && res.error) || '?'), '#c62828');
+}
+
+function cookieStatus(section, section_id, node, saved) {
+	var widget = L.dom.findClassInstance(node);
+	var status = E('div');
+	var asked;
+
+	function check(cookie) {
+		cookie = (cookie || '').trim();
+		asked = cookie;
+		if (!cookie) {
+			L.dom.content(status, cookieState({ active: false }));
+			return;
+		}
+		L.dom.content(status, vkNote(_('Checking the VK cookies…')));
+		askVK(section, section_id, cookie, 'check').then(function(res) {
+			if (asked == cookie)
+				L.dom.content(status, cookieState(res));
+		});
+	}
+
+	node.addEventListener('widget-change', function() { check(widget.getValue()); });
+	check(saved);
+	return E('div', [ node, status ]);
+}
+
+function newCallButton(section, section_id, widget) {
+	var status = E('div');
+	var button = E('button', { 'type': 'button', 'class': 'btn cbi-button-action' },
+		[ _('Create a VK call') ]);
+
+	button.addEventListener('click', function() {
+		button.disabled = true;
+		L.dom.content(status, vkNote(_('Creating a VK call…')));
+		askVK(section, section_id, formCookie(section, section_id), 'new-call').then(function(res) {
+			button.disabled = false;
+			if (res && res.error) {
+				/* VK's answer to calls started too often: it passes in a minute. */
+				L.dom.content(status, vkNote(/error_code=10\b/.test(res.error)
+					? _('VK creates calls only so often: try again in a minute')
+					: _('VK did not create a call: %s').format(res.error), '#c62828'));
+				return;
+			}
+			if (!res || !res.hash) {
+				L.dom.content(status, cookieState(res));
+				return;
+			}
+			widget.setValue(parseHashes([].concat(widget.getValue() || []).concat(res.hash)));
+			widget.triggerValidation();
+			L.dom.content(status, '');
+		});
+	});
+
+	return E('div', { 'style': 'margin-top:4px' }, [ button, status ]);
+}
+
 return network.registerProtocol('qwdtt', {
 	getI18n: function() {
 		return _('qWDTT');
@@ -551,9 +649,20 @@ return network.registerProtocol('qwdtt', {
 		o.password = true;
 		o.rmempty = false;
 
-		o = s.taboption('qwdtt', form.Value, 'vk_cookie', _('VK session cookie'),
-			_('For calls that admit only logged-in users: the Cookie header a browser logged in to VK sends to login.vk.ru, with remixsid and p in it. Best from an account of its own.'));
-		o.password = true;
+		o = s.taboption('qwdtt', form.TextValue, 'vk_cookie', _('VK session cookie'),
+			_('VK cookies for non-anonymous calls, which a browser logged in to VK sends to login.vk.ru (they can be copied from the requests in the browser DevTools).'));
+		o.rows = 3;
+		o.wrap = true;
+		/* One header line: a line break pasted into the box would break the
+		   request it is sent in. */
+		o.write = function(section_id, value) {
+			return form.TextValue.prototype.write.call(this, section_id,
+				value.replace(/\s*\n\s*/g, ' ').trim());
+		};
+		o.renderWidget = function(section_id, option_index, cfgvalue) {
+			return cookieStatus(this.section, section_id,
+				form.TextValue.prototype.renderWidget.apply(this, arguments), cfgvalue);
+		};
 
 		o = s.taboption('qwdtt', form.DynamicList, 'hash', _('Hashes'),
 			_('A %d-character hash or a VK call link. At least one is required.').format(HASH_LEN));
@@ -593,14 +702,16 @@ return network.registerProtocol('qwdtt', {
 			widget.addItem = function(dl, value, text, flash) {
 				return addItem.call(this, dl, normalizeVKJoinHash(value), text, flash);
 			};
-			return node;
+			return E('div', [ node, newCallButton(this.section, section_id, widget) ]);
 		};
 
 		o = s.taboption('qwdtt', form.Value, 'workers', _('Workers'),
 			withDefault(String(WORKERS_PER_GROUP),
 				_('Usually a multiple of %d: %d, %d or %d per hash.')
 					.format(WORKERS_PER_GROUP, WORKERS_PER_GROUP,
-						WORKERS_PER_GROUP * 2, WORKERS_PER_GROUP * GROUPS_PER_HASH)));
+						WORKERS_PER_GROUP * 2, WORKERS_PER_GROUP * GROUPS_PER_HASH) + ' ' +
+				_('With a VK session cookie: any number up to %d per hash.')
+					.format(SESSION_WORKERS_PER_HASH)));
 		o.datatype = 'uinteger';
 		o.default = String(WORKERS_PER_GROUP);
 
@@ -609,7 +720,7 @@ return network.registerProtocol('qwdtt', {
 		   10 quietly runs 9. Refusing here is what makes the number on the page
 		   the number the tunnel runs. */
 		o.validate = function(section_id, value) {
-			var account, hashes, limit, n;
+			var account, hashes, limit, n, session;
 
 			if (value == null || value === '')
 				return true;
@@ -629,21 +740,22 @@ return network.registerProtocol('qwdtt', {
 			   a tunnel set to account mode by hand is still held to the four
 			   relays such an account is given. */
 			account = uci.get('network', section_id, 'vk_auth') == 'account';
-			limit = workerCeiling(hashes.length, account);
+			session = formCookie(this.section, section_id) != '';
+			limit = workerCeiling(hashes.length, account, session);
 
 			if (account)
 				return n <= limit ? true
 					: _('A VK account is given about %d relays, so at most %d workers.')
 						.format(limit, limit);
 
-			if (n % WORKERS_PER_GROUP != 0)
+			if (!session && n % WORKERS_PER_GROUP != 0)
 				return _('Workers are started in groups of %d, so this has to be a multiple of %d.')
 					.format(WORKERS_PER_GROUP, WORKERS_PER_GROUP);
 
 			if (n > limit)
 				return _('%d hash(es) sustain %d workers. Add a hash for %d more, up to %d of them.')
 					.format(Math.max(hashes.length, 1), limit,
-						WORKERS_PER_GROUP * GROUPS_PER_HASH, MAX_HASHES);
+						workersPerHash(session), MAX_HASHES);
 
 			return true;
 		};

@@ -210,10 +210,15 @@ func main() {
 	rawTunSelfTest := flag.String("rawtun-self-test", "", "create a temporary OpenWrt RAW TUN with this IPv4 address")
 	rawTunSelfTestDuration := flag.Duration("rawtun-self-test-duration", 5*time.Second, "temporary RAW TUN self-test duration")
 	parseLinkOnly := flag.Bool("parse-link", false, "read a qwdtt:// or wdtt:// link on stdin, print its settings for -mode (and -notls) as JSON, and exit")
+	vkSessionAction := flag.String("vk-session", "", "read a VK session cookie on stdin, then check it (check) or start a VK call with it (new-call), print the result as JSON, and exit")
 
 	flag.Parse()
 	if *parseLinkOnly {
 		os.Exit(runParseLink(*connMode, *noDTLS))
+	}
+	if *vkSessionAction != "" {
+		setupGlobalResolver(*goDNS)
+		os.Exit(runVKSession(*vkSessionAction))
 	}
 
 	// STDIN for PAUSE/RESUME/STOP and CAPTCHA_RESULT. Not before -parse-link
@@ -371,6 +376,10 @@ func main() {
 			log.Printf("[CLIENT] VK account: TURN quota ~%d relays per session, streams %d -> %d", accountMaxWorkers, *numW, accountMaxWorkers)
 			*numW = accountMaxWorkers
 		}
+		if *numW < 1 {
+			*numW = 1
+		}
+	} else if vkSessionCookie != "" {
 		if *numW < 1 {
 			*numW = 1
 		}

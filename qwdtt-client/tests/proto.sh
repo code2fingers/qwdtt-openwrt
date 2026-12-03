@@ -192,6 +192,24 @@ case $run in
 	fail=1 ;;
 esac
 
+# A VK session cookie is a secret like the password.
+saved=$CFG
+set_cfg work.vk_cookie 'remixsid=r; p=s'
+got=$(proto_qwdtt_setup work 2>&1)
+case $got in
+*"export: QWDTT_VK_COOKIE=remixsid=r; p=s"*) ;;
+*)
+	echo "the cookie was not exported:"
+	echo "$got"
+	fail=1 ;;
+esac
+case $(echo "$got" | sed -n 's/^run: //p') in
+*remixsid*)
+	echo "the cookie reached the command line"
+	fail=1 ;;
+esac
+CFG=$saved
+
 # --- what is refused --------------------------------------------------------
 
 refusal() {
