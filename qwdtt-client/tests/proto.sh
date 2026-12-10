@@ -158,6 +158,25 @@ export: QWDTT_PASSWORD=p2
 run: /usr/bin/qwdtt-client -netifd -mode rawtun -tun-name work -peer vpn2.example:56003 -vk ccc -device-id openwrt-work -n 9 -go-dns yandex -obfs audio -captcha-mode auto -vk-auth anonymous -vk-anon-path vkcalls'
 check "no peer_port falls back to 56003, and every optional value left unset" "$got" "$want"
 
+# A VK Teams guest needs neither a call link nor a VK login: no hash is
+# refused, the cookie stays out of the environment, and the credential cache
+# is named outside the "$config".* files that teardown removes.
+set_cfg tm.proto qwdtt
+set_cfg tm.ip4table 51822
+set_cfg tm.peer_host vpn3.example
+set_cfg tm.password p3
+set_cfg tm.device_id openwrt-tm
+set_cfg tm.vk_auth teams
+set_cfg tm.vk_cookie 'remixsid=x'
+SECTION=tm
+got=$(proto_qwdtt_setup tm 2>&1)
+want="export: INTERFACE=tm
+export: TZ=Europe/Moscow
+export: QWDTT_PASSWORD=p3
+run: /usr/bin/qwdtt-client -netifd -mode rawtun -tun-name tm -peer vpn3.example:56003 -vk vkteams -device-id openwrt-tm -n 9 -go-dns yandex -obfs audio -captcha-mode auto -vk-auth teams -vk-anon-path vkcalls -teams-cache $QWDTT_RUN_DIR/teams-tm.json"
+check "vk_auth teams without a hash" "$got" "$want"
+SECTION=work
+
 # The three that are appended rather than always passed. -notls and -turn-tcp
 # are bare flags, which Go's flag package reads as true, so passing them with a
 # 0 would switch them on. The VK application pair goes the way the password

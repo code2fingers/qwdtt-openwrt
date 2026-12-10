@@ -592,6 +592,9 @@ func RunSession(
 	}
 
 	log.Printf("[WORKER #%d] [READY] The tunnel is ready ✓", sessionID)
+	if getVkAuthMode() == vkAuthModeTeams {
+		confirmTeamsStored(getCacheID(creds.CacheStreamID))
+	}
 
 	// Register with the dispatcher
 	slot := &WorkerSlot{

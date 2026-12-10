@@ -175,7 +175,7 @@ func main() {
 	if vkAuthDefault == "" {
 		vkAuthDefault = "anonymous"
 	}
-	vkAuthMode := flag.String("vk-auth", vkAuthDefault, "VK authorization mode (account/anonymous)")
+	vkAuthMode := flag.String("vk-auth", vkAuthDefault, "VK authorization mode (account/anonymous/teams: a VK Teams guest, no call link)")
 	vkAnonPathDefault := fileConfig.VKAnonPath
 	if vkAnonPathDefault == "" {
 		vkAnonPathDefault = "vkcalls"
@@ -192,6 +192,7 @@ func main() {
 		obfsDefault = "audio"
 	}
 	obfsMode := flag.String("obfs", obfsDefault, "obfuscation mode (audio/video)")
+	teamsCache := flag.String("teams-cache", "", "file for cached VK Teams TURN credentials (only with -vk-auth teams)")
 	checkHashes := flag.Bool("check-hashes", false, "check the VK hashes, then exit")
 	modeDefault := "vpn"
 	if configPath != "" {
@@ -318,12 +319,23 @@ func main() {
 
 	// From the environment only, never an argument: it is a whole VK login.
 	vkSessionCookie = strings.TrimSpace(os.Getenv("QWDTT_VK_COOKIE"))
+	if activeVkAuthMode == vkAuthModeTeams {
+		// A VK Teams guest needs no VK login; a cookie left in the
+		// configuration must not switch the worker plan to the logged-in one.
+		vkSessionCookie = ""
+	}
 	authMode := activeVkAuthMode
 	if vkSessionCookie != "" {
 		authMode = "logged-in session"
 	}
 
 	hashes := ParseHashes(*vkHash)
+	if activeVkAuthMode == vkAuthModeTeams {
+		setTeamsCacheFile(*teamsCache)
+		// The client creates its own call: links passed in are not used.
+		*vkHash = teamsLinkPlaceholder
+		hashes = []string{teamsLinkPlaceholder}
+	}
 	if *checkHashes {
 		if len(hashes) == 0 {
 			log.Fatal("[CHECK] -vk with a list of hashes is required")
@@ -662,6 +674,10 @@ func main() {
 		case <-ctx.Done():
 		}
 	}()
+
+	if activeVkAuthMode == vkAuthModeTeams {
+		enableTeamsUseTracking()
+	}
 
 	var wg sync.WaitGroup
 	workerIDCounter := 1
