@@ -102,15 +102,15 @@ var B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' +
              'abcdefghijklmnopqrstuvwxyz' + '0123456789-_';
 
 /* ---- how many workers a tunnel may ask for -------------------------------
-   The client starts them in groups of workersPerGroup and applies two ceilings
-   of its own in main.go: 108 in all, and 4 when the credentials come from a VK
-   account, which is about as many relays as one account is given.
+   The client starts them in groups of workersPerGroup and caps them at 108 in
+   main.go. On VK Teams each group is a guest and a call of the client's own;
+   the page holds that to 54, six guests, as the Android client does.
 
-   The third ceiling is VK's rather than the client's, and the client does not
-   apply it: one call sustains three groups before the relay quota starts
-   refusing allocations with error 486, so the real limit is 27 per hash and
-   more hashes are what buys more workers. The Android client of this protocol
-   computes it the same way, in SettingsStore.maxAnonymousWorkers.
+   On VK call links the ceiling is VK's rather than the client's, and the
+   client does not apply it: one call sustains three groups before the relay
+   quota starts refusing allocations with error 486, so the real limit is 27
+   per hash and more hashes are what buys more workers. The Android client of
+   this protocol computes it the same way, in SettingsStore.maxAnonymousWorkers.
 
    With a VK session cookie every worker is a session of the one account, and
    VK gives an account about 20 of them per call: 18 per hash, in any count. */
@@ -118,18 +118,21 @@ var B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' +
 var WORKERS_PER_GROUP = 9;
 var GROUPS_PER_HASH = 3;
 var MAX_HASHES = 4;
-var ACCOUNT_MAX_WORKERS = 4;
+var TEAMS_MAX_WORKERS = 54;
 var SESSION_WORKERS_PER_HASH = 18;
 
 function workersPerHash(session) {
 	return session ? SESSION_WORKERS_PER_HASH : WORKERS_PER_GROUP * GROUPS_PER_HASH;
 }
 
-function workerCeiling(hashCount, accountMode, session) {
-	if (accountMode)
-		return ACCOUNT_MAX_WORKERS;
-
+function workerCeiling(hashCount, session) {
 	return Math.min(Math.max(hashCount, 1), MAX_HASHES) * workersPerHash(session);
+}
+
+/* The form's choice before Save, the saved one otherwise. */
+function vkAuth(section, section_id) {
+	return section.formvalue(section_id, 'vk_auth') ||
+		uci.get('network', section_id, 'vk_auth') || 'teams';
 }
 
 /* ---- descriptions --------------------------------------------------------
@@ -292,7 +295,7 @@ function dropSection(name) {
 	[ 'QWDTT_DEVICE_MISMATCH',  _('Password is bound to another device ID: use a separate one') ],
 	[ 'QWDTT_AUTH_FAILED',      _('The server refused this tunnel: check password and device ID') ],
 	[ 'QWDTT_HASH_DEAD',        _('The VK call behind this hash is closed. Replace the hash.') ],
-	[ 'QWDTT_CALL_LOGIN_REQUIRED', _('VK lets only logged-in users into this call: set a VK session cookie') ],
+	[ 'QWDTT_CALL_LOGIN_REQUIRED', _('VK lets only logged-in users into this call: use VK Teams or a cookie') ],
 	[ 'QWDTT_VK_LOGIN_REJECTED', _('VK no longer accepts the session cookie: log in again and replace it') ],
 	/* The one refusal the server cannot state. Every packet is sealed with a
 	   key derived from the connection password, so a wrong one leaves the
@@ -655,8 +658,19 @@ return network.registerProtocol('qwdtt', {
 		o.password = true;
 		o.rmempty = false;
 
+		o = s.taboption('qwdtt', form.ListValue, 'vk_auth', _('VK access'),
+			withDefault(_('VK Teams'), _('Where the TURN relays come from. On VK Teams the client starts calls of its own as a guest and needs no hash.')));
+		o.value('teams', _('VK Teams'));
+		o.value('anonymous', _('VK call links'));
+		o.default = 'teams';
+		o.widget = 'radio';
+
+		/* Kept while hidden, so that switching to VK Teams and back loses
+		   neither. */
 		o = s.taboption('qwdtt', form.TextValue, 'vk_cookie', _('VK session cookie'),
 			_('VK cookies for non-anonymous calls, which a browser logged in to VK sends to login.vk.ru (they can be copied from the requests in the browser DevTools).'));
+		o.depends('vk_auth', 'anonymous');
+		o.retain = true;
 		o.rows = 3;
 		o.wrap = true;
 		o.write = function(section_id, value) {
@@ -669,6 +683,8 @@ return network.registerProtocol('qwdtt', {
 
 		o = s.taboption('qwdtt', form.DynamicList, 'hash', _('Hashes'),
 			_('A %d-character hash or a VK call link. At least one is required.').format(HASH_LEN));
+		o.depends('vk_auth', 'anonymous');
+		o.retain = true;
 
 		/* DynamicList passes `optional: this.optional || this.rmempty` to its
 		   widget, so clearing rmempty is what routes an empty list through
@@ -710,9 +726,10 @@ return network.registerProtocol('qwdtt', {
 
 		o = s.taboption('qwdtt', form.Value, 'workers', _('Workers'),
 			withDefault(String(WORKERS_PER_GROUP),
-				_('Usually a multiple of %d: %d, %d or %d per hash.')
-					.format(WORKERS_PER_GROUP, WORKERS_PER_GROUP,
-						WORKERS_PER_GROUP * 2, WORKERS_PER_GROUP * GROUPS_PER_HASH) + ' ' +
+				_('On VK Teams: a multiple of %d, up to %d.')
+					.format(WORKERS_PER_GROUP, TEAMS_MAX_WORKERS) + ' ' +
+				_('On VK call links: a multiple of %d, up to %d per hash.')
+					.format(WORKERS_PER_GROUP, WORKERS_PER_GROUP * GROUPS_PER_HASH) + ' ' +
 				_('With a VK session cookie: any number up to %d per hash.')
 					.format(SESSION_WORKERS_PER_HASH)));
 		o.datatype = 'uinteger';
@@ -723,7 +740,7 @@ return network.registerProtocol('qwdtt', {
 		   10 quietly runs 9. Refusing here is what makes the number on the page
 		   the number the tunnel runs. */
 		o.validate = function(section_id, value) {
-			var account, hashes, limit, n, session;
+			var hashes, limit, n, session;
 
 			if (value == null || value === '')
 				return true;
@@ -732,6 +749,14 @@ return network.registerProtocol('qwdtt', {
 			if (isNaN(n) || n < 1)
 				return _('At least one worker is needed.');
 
+			if (vkAuth(this.section, section_id) == 'teams') {
+				if (n % WORKERS_PER_GROUP != 0)
+					return _('Workers are started in groups of %d, so this has to be a multiple of %d.')
+						.format(WORKERS_PER_GROUP, WORKERS_PER_GROUP);
+				return n <= TEAMS_MAX_WORKERS ? true
+					: _('VK Teams sustains at most %d workers.').format(TEAMS_MAX_WORKERS);
+			}
+
 			hashes = this.section.formvalue(section_id, 'hash');
 			/* Undefined when the hash widget has not been instantiated: the
 			   ceiling was then taken from one hash and a tunnel whose saved
@@ -739,17 +764,8 @@ return network.registerProtocol('qwdtt', {
 			if (hashes == null)
 				hashes = uci.get('network', section_id, 'hash');
 			hashes = parseHashes(Array.isArray(hashes) ? hashes : [ hashes ]);
-			/* From uci rather than the form: the field is not on this tab, and
-			   a tunnel set to account mode by hand is still held to the four
-			   relays such an account is given. */
-			account = uci.get('network', section_id, 'vk_auth') == 'account';
 			session = formCookie(this.section, section_id) != '';
-			limit = workerCeiling(hashes.length, account, session);
-
-			if (account)
-				return n <= limit ? true
-					: _('A VK account is given about %d relays, so at most %d workers.')
-						.format(limit, limit);
+			limit = workerCeiling(hashes.length, session);
 
 			if (!session && n % WORKERS_PER_GROUP != 0)
 				return _('Workers are started in groups of %d, so this has to be a multiple of %d.')
@@ -800,13 +816,14 @@ return network.registerProtocol('qwdtt', {
 		o.value('wv', 'wv');
 		o.default = 'auto';
 
-		/* vk_auth and vk_creds_file are not offered here. Account mode wants a
-		   supervising process to hand it fresh TURN credentials over stdin
-		   every few minutes - the phone app is one, a router is not - and the
-		   credentials a file can carry are dropped nine minutes after the
+		/* Account mode and vk_creds_file are not offered here. Account mode
+		   wants a supervising process to hand it fresh TURN credentials over
+		   stdin every few minutes - the phone app is one, a router is not - and
+		   the credentials a file can carry are dropped nine minutes after the
 		   client reads them, after which every worker waits five minutes for an
 		   answer that is not coming. The protocol handler still passes both, so
-		   a router that has something to feed it can set them with uci. */
+		   a router that has something to feed it can set them with uci; saving
+		   such a tunnel here turns it into the VK access chosen above. */
 
 		o = s.taboption('qwdtt', form.ListValue, 'vk_anon_path', _('Anonymous path'),
 			withDefault('vkcalls', _('Which VK endpoint an anonymous join goes through.')));

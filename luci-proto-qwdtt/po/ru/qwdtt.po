@@ -83,14 +83,17 @@ msgstr "Для этого нужен включенный параметр \"И�
 msgid "Workers"
 msgstr "Воркеры"
 
-msgid "Usually a multiple of %d: %d, %d or %d per hash."
-msgstr "Обычно кратно %d: %d, %d или %d на хеш."
+msgid "On VK Teams: a multiple of %d, up to %d."
+msgstr "С VK Teams: кратно %d, до %d."
+
+msgid "On VK call links: a multiple of %d, up to %d per hash."
+msgstr "Со ссылками на звонки VK: кратно %d, до %d на хеш."
 
 msgid "At least one worker is needed."
 msgstr "Нужен хотя бы один воркер."
 
-msgid "A VK account is given about %d relays, so at most %d workers."
-msgstr "Аккаунту VK дается примерно %d relay, поэтому воркеров не больше %d."
+msgid "VK Teams sustains at most %d workers."
+msgstr "С VK Teams воркеров может быть не больше %d."
 
 msgid "Workers are started in groups of %d, so this has to be a multiple of %d."
 msgstr "Воркеры запускаются группами по %d, поэтому значение должно делиться на %d."
@@ -191,8 +194,8 @@ msgstr "Сервер отказал туннелю: проверьте паро�
 msgid "The VK call behind this hash is closed. Replace the hash."
 msgstr "Звонок VK, которому принадлежит этот хеш, закрыт. Замените хеш."
 
-msgid "VK lets only logged-in users into this call: set a VK session cookie"
-msgstr "В этот звонок VK пускает только вошедших: задайте cookie сессии VK"
+msgid "VK lets only logged-in users into this call: use VK Teams or a cookie"
+msgstr "В звонок пускают только вошедших в VK: выберите VK Teams или cookie"
 
 msgid "VK no longer accepts the session cookie: log in again and replace it"
 msgstr "VK больше не принимает cookie сессии: войдите заново и замените ее"
@@ -232,6 +235,18 @@ msgstr "Ссылку не удалось разобрать: %s"
 
 msgid "The link names port 56002: links made on the admin screen of the app put the admin API port there, not a tunnel port. The default %s is used."
 msgstr "В ссылке порт 56002: ссылки из админ-экрана приложения указывают там порт админ-API, а не туннеля. Используется порт по умолчанию %s."
+
+msgid "VK access"
+msgstr "Доступ к VK"
+
+msgid "VK Teams"
+msgstr "VK Teams"
+
+msgid "VK call links"
+msgstr "Ссылки на звонки VK"
+
+msgid "Where the TURN relays come from. On VK Teams the client starts calls of its own as a guest and needs no hash."
+msgstr "Откуда берутся TURN-relay. С VK Teams клиент сам создает звонки как гость, и хеш не нужен."
 
 msgid "VK session cookie"
 msgstr "Cookie сессии VK"

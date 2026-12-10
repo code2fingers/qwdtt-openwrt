@@ -37,7 +37,8 @@ UCI и веб-интерфейс LuCI, а также с отдельной ст�
   роутера, на x86 - около 15 МБ.
 - Настроенный сервер qWDTT с включенным слушателем нужного режима: **RAW**
   (обычно UDP-порт 56003) или основным для **WireGuard** (обычно 56000).
-- Данные подключения: адрес сервера, пароль и хеш звонка VK.
+- Данные подключения: адрес сервера и пароль. Хеш звонка VK нужен только
+  для доступа через ссылки на звонки VK.
 
 ## Быстрый старт
 
@@ -128,6 +129,15 @@ apk del luci-i18n-qwdtt-ru luci-proto-qwdtt qwdtt-client       # 25.12
 | Идентификатор устройства | `did`, если есть | - |
 | Локальный порт (WireGuard) | `lp` | `port` |
 
+Доступ к VK по умолчанию - через VK Teams: клиент сам создает звонки как
+гость, хеш не нужен. Для доступа через ссылки на звонки VK туннелю нужны
+`vk_auth` и хотя бы один хеш:
+
+```sh
+uci set network.qwdtt0.vk_auth='anonymous'
+uci add_list network.qwdtt0.hash='ХЕШ_ЗВОНКА'
+```
+
 Дальнейшая настройка зависит от выбранного режима: **RAW** или **WireGuard**.
 
 <details>
@@ -137,8 +147,8 @@ apk del luci-i18n-qwdtt-ru luci-proto-qwdtt qwdtt-client       # 25.12
 
 1. Network -> Interfaces -> Add new interface, протокол qWDTT, имя `qwdtt0`.
 2. На вкладке qWDTT выбрать режим RAW и заполнить адрес сервера,
-   идентификатор устройства, пароль и хеши. Хеши добавляются по одному
-   кнопкой «+»; можно вставить и ссылку на звонок.
+   идентификатор устройства и пароль. Для доступа «Ссылки на звонки VK»
+   добавить и хеши: по одному кнопкой «+»; можно вставить и ссылку на звонок.
 3. Галочка «Маршрутизировать трафик LAN-клиентов в этот туннель» уже включена,
    свободная таблица маршрутизации подставлена сама.
 4. Save & Apply.
@@ -152,7 +162,6 @@ uci set network.qwdtt0.ip4table='51820'
 uci set network.qwdtt0.peer_host='IP_АДРЕС_СЕРВЕРА'
 uci set network.qwdtt0.device_id='ИДЕНТИФИКАТОР_УСТРОЙСТВА'
 uci set network.qwdtt0.password='ПАРОЛЬ'
-uci add_list network.qwdtt0.hash='ХЕШ_ЗВОНКА'
 
 uci set network.qwdtt0_rule=rule
 uci set network.qwdtt0_rule.in='lan'
@@ -203,7 +212,6 @@ uci set network.qwdtt0.listen_port='9000'
 uci set network.qwdtt0.peer_host='IP_АДРЕС_СЕРВЕРА'
 uci set network.qwdtt0.device_id='ИДЕНТИФИКАТОР_УСТРОЙСТВА'
 uci set network.qwdtt0.password='ПАРОЛЬ'
-uci add_list network.qwdtt0.hash='ХЕШ_ЗВОНКА'
 uci commit network
 ifup qwdtt0
 ```

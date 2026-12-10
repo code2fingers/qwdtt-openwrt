@@ -209,6 +209,7 @@ proto_qwdtt_setup() {
 		return 1
 		;;
 	esac
+	vk_auth="${vk_auth:-teams}"
 	# The client wants one comma-separated -vk value; the list arrives
 	# space-separated and a VK hash contains no spaces.
 	json_get_values hashes "hash"
@@ -344,7 +345,7 @@ proto_qwdtt_setup() {
 		-go-dns "${go_dns:-yandex}" \
 		-obfs "${obfs:-audio}" \
 		-captcha-mode "${captcha_mode:-auto}" \
-		-vk-auth "${vk_auth:-anonymous}" \
+		-vk-auth "$vk_auth" \
 		-vk-anon-path "${vk_anon_path:-vkcalls}"
 	[ -z "$vk_creds_file" ] || set -- "$@" -vk-creds-file "$vk_creds_file"
 	# Not a "$config".* name, which teardown removes: the credentials live
