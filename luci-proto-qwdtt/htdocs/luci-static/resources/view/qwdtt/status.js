@@ -122,6 +122,8 @@ function deviceIdOf(net) {
 function hashesOf(net) {
 	var v = uci.get('network', net.getName(), 'hash');
 
+	if ((uci.get('network', net.getName(), 'vk_auth') || 'teams') == 'teams')
+		return _('VK Teams');
 	if (Array.isArray(v))
 		return v.length;
 	return v ? 1 : 0;

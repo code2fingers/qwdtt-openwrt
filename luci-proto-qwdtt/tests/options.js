@@ -245,14 +245,13 @@ function check(what, got, want) {
 		const uci = makeUci();
 		uci.add('network', 'interface', 'qwdtt0');
 		uci.set('network', 'qwdtt0', 'ip4table', '51820');
-		// account mode is not on the tab any more, so the ceiling reads it from
-		// uci: a tunnel set that way by hand is still held to four
-		uci.set('network', 'qwdtt0', 'vk_auth', auth || 'anonymous');
+		if (auth)
+			uci.set('network', 'qwdtt0', 'vk_auth', auth);
 		const opts = load(uci, { hash: H(hashCount) });
 		return opts.workers.validate('qwdtt0', workers);
 	};
-	const ok = (what, v, hashes, auth) => check(what, at(v, hashes, auth), true);
-	const no = (what, v, hashes, auth) =>
+	const ok = (what, v, hashes, auth = 'anonymous') => check(what, at(v, hashes, auth), true);
+	const no = (what, v, hashes, auth = 'anonymous') =>
 		check(what, typeof at(v, hashes, auth), 'string');
 
 	ok('one hash allows a full 27', '27', 1);
@@ -268,9 +267,10 @@ function check(what, got, want) {
 	ok('the default of 9 passes with a single hash', '9', 1);
 	ok('an empty value is left to the handler default', '', 1);
 
-	ok('a VK account allows 4', '4', 4, 'account');
-	no('a VK account refuses 9', '9', 4, 'account');
-	ok('and is not held to whole groups', '3', 4, 'account');
+	// VK Teams starts calls of its own, so hashes buy nothing; unset is Teams.
+	ok('VK Teams allows 54 with no hash', '54', 0, null);
+	no('VK Teams refuses 63', '63', 4, 'teams');
+	no('VK Teams still starts whole groups', '10', 0, 'teams');
 
 	// A session cookie: about 20 sessions per call for the account, any count.
 	{
@@ -278,7 +278,7 @@ function check(what, got, want) {
 			const uci = makeUci();
 			uci.add('network', 'interface', 'qwdtt0');
 			uci.set('network', 'qwdtt0', 'ip4table', '51820');
-			const opts = load(uci, { hash: H(hashCount), vk_cookie: 'remixsid=r; p=s' });
+			const opts = load(uci, { hash: H(hashCount), vk_auth: 'anonymous', vk_cookie: 'remixsid=r; p=s' });
 			return opts.workers.validate('qwdtt0', workers);
 		};
 		check('a cookie allows 4 on one hash', withCookie('4', 1), true);
@@ -297,6 +297,7 @@ function check(what, got, want) {
 		uci.add('network', 'interface', 'qwdtt0');
 		uci.set('network', 'qwdtt0', 'ip4table', '51820');
 		uci.set('network', 'qwdtt0', 'hash', H(4));
+		uci.set('network', 'qwdtt0', 'vk_auth', 'anonymous');
 		const opts = load(uci, {});
 		check('the worker ceiling falls back to the saved hashes when the field is absent',
 			opts.workers.validate('qwdtt0', '108'), true);
@@ -379,7 +380,7 @@ function check(what, got, want) {
 	// process handing it fresh TURN credentials every few minutes, which a
 	// router does not have, so the page does not offer a choice that cannot
 	// work. The handler still passes it, for a config set with uci.
-	const NOT_OFFERED = { vk_auth: 1, vk_creds_file: 1 };
+	const NOT_OFFERED = { vk_creds_file: 1 };
 	const uci = makeUci();
 	uci.add('network', 'interface', 'qwdtt0');
 	uci.set('network', 'qwdtt0', 'ip4table', '51820');

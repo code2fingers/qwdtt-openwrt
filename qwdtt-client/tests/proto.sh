@@ -14,7 +14,7 @@ SECTIONS="qwdtt0 work"
 SECTION=qwdtt0
 
 # section.option=value, in the shape /etc/config/network holds. qwdtt0 is a
-# complete tunnel; work is a valid second one.
+# complete tunnel on VK call links; work is a valid second one, on VK Teams.
 CFG='
 qwdtt0.proto=qwdtt
 qwdtt0.ip4table=51820
@@ -23,6 +23,7 @@ qwdtt0.peer_port=56003
 qwdtt0.password=p1
 qwdtt0.device_id=openwrt-qwdtt0
 qwdtt0.hash=aaa bbb
+qwdtt0.vk_auth=anonymous
 work.proto=qwdtt
 work.ip4table=51821
 work.peer_host=vpn2.example
@@ -152,10 +153,10 @@ check "a complete tunnel" "$got" "$want"
 # names.
 SECTION=work
 got=$(proto_qwdtt_setup work 2>&1)
-want='export: INTERFACE=work
+want="export: INTERFACE=work
 export: TZ=Europe/Moscow
 export: QWDTT_PASSWORD=p2
-run: /usr/bin/qwdtt-client -netifd -mode rawtun -tun-name work -peer vpn2.example:56003 -vk ccc -device-id openwrt-work -n 9 -go-dns yandex -obfs audio -captcha-mode auto -vk-auth anonymous -vk-anon-path vkcalls'
+run: /usr/bin/qwdtt-client -netifd -mode rawtun -tun-name work -peer vpn2.example:56003 -vk ccc -device-id openwrt-work -n 9 -go-dns yandex -obfs audio -captcha-mode auto -vk-auth teams -vk-anon-path vkcalls -teams-cache $QWDTT_RUN_DIR/teams-work.json"
 check "no peer_port falls back to 56003, and every optional value left unset" "$got" "$want"
 
 # A VK Teams guest needs neither a call link nor a VK login: no hash is
@@ -188,7 +189,7 @@ set_cfg work.vk_client_id 123456
 set_cfg work.vk_client_secret 'sekret with a space'
 got=$(proto_qwdtt_setup work 2>&1)
 case $got in
-*"-vk-anon-path vkcalls -vk-creds-file /etc/qwdtt/creds with a space.json -notls") ;;
+*"-vk-anon-path vkcalls -vk-creds-file /etc/qwdtt/creds with a space.json -teams-cache $QWDTT_RUN_DIR/teams-work.json -notls") ;;
 *)
 	echo "the optional flags:"
 	echo "--- got"
@@ -213,6 +214,7 @@ esac
 
 # A VK session cookie is a secret like the password.
 saved=$CFG
+set_cfg work.vk_auth anonymous
 set_cfg work.vk_cookie 'remixsid=r; p=s'
 got=$(proto_qwdtt_setup work 2>&1)
 case $got in
@@ -251,7 +253,8 @@ refusal "a tunnel with no peer_host" noserver MISSING_PEER_HOST
 set_cfg nohash.proto qwdtt
 set_cfg nohash.ip4table 51823
 set_cfg nohash.peer_host vpn3.example
-refusal "a tunnel with no hashes" nohash MISSING_HASH
+set_cfg nohash.vk_auth anonymous
+refusal "a tunnel on VK call links with no hashes" nohash MISSING_HASH
 
 # Without this the client exits at once and netifd starts it again at once,
 # with no backoff and nothing on the interface page: measured at 349 starts

@@ -30,6 +30,9 @@ msgstr "Сервер"
 msgid "Hashes"
 msgstr "Хеши"
 
+msgid "VK Teams"
+msgstr "VK Teams"
+
 msgid "Device ID"
 msgstr "Идентификатор устройства"
 
