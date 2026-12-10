@@ -224,6 +224,9 @@ proto_qwdtt_setup() {
 		proto_block_restart "$config"
 		return 1
 	}
+	# A VK Teams guest creates its own call, so it needs no link; the client
+	# replaces whatever -vk carries with its placeholder.
+	[ "$vk_auth" != teams ] || [ -n "$hashes" ] || hashes=vkteams
 	[ -n "$hashes" ] || {
 		logger -t qwdtt "network.$config.hash is empty"
 		proto_notify_error "$config" "MISSING_HASH"
@@ -318,7 +321,7 @@ proto_qwdtt_setup() {
 	[ -z "$password" ] || proto_export "QWDTT_PASSWORD=$password"
 	[ -z "$vk_client_id" ] || proto_export "QWDTT_VK_CLIENT_ID=$vk_client_id"
 	[ -z "$vk_client_secret" ] || proto_export "QWDTT_VK_CLIENT_SECRET=$vk_client_secret"
-	[ -z "$vk_cookie" ] || proto_export "QWDTT_VK_COOKIE=$vk_cookie"
+	[ -z "$vk_cookie" ] || [ "$vk_auth" = teams ] || proto_export "QWDTT_VK_COOKIE=$vk_cookie"
 
 	# Written out rather than as a shell default, because the fallback is one
 	# port per mode rather than one port. The two are named above.
@@ -344,6 +347,12 @@ proto_qwdtt_setup() {
 		-vk-auth "${vk_auth:-anonymous}" \
 		-vk-anon-path "${vk_anon_path:-vkcalls}"
 	[ -z "$vk_creds_file" ] || set -- "$@" -vk-creds-file "$vk_creds_file"
+	# Not a "$config".* name, which teardown removes: the credentials live
+	# about 8 hours and are worth keeping across an ifdown/ifup.
+	if [ "$vk_auth" = teams ]; then
+		mkdir -p "$QWDTT_RUN_DIR"
+		set -- "$@" -teams-cache "$QWDTT_RUN_DIR/teams-$config.json"
+	fi
 	[ -z "$config_file" ] || set -- "$@" -config "$config_file"
 	[ -z "$rate_down" ] || set -- "$@" -rate-down "$rate_down"
 	[ -z "$rate_up" ] || set -- "$@" -rate-up "$rate_up"
