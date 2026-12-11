@@ -79,11 +79,7 @@ fetch() { # fetch URL DEST
 # The router's package architecture, e.g. aarch64_cortex-a53. Not from
 # `apk --print-arch`: that prints apk's CPU family, e.g. mipsel for mipsel_24kc.
 detect_pkgarch() {
-	arch=$(ubus call system board 2>/dev/null |
-		jsonfilter -e '@.release.arch' 2>/dev/null || true)
-	if [ -z "$arch" ] && [ -f /etc/openwrt_release ]; then
-		arch=$(sed -n "s/^DISTRIB_ARCH='\(.*\)'/\1/p" /etc/openwrt_release || true)
-	fi
+	arch=$(sed -n "s/^DISTRIB_ARCH='\(.*\)'/\1/p" /etc/openwrt_release 2>/dev/null || true)
 	if [ -z "$arch" ] && command -v opkg >/dev/null 2>&1; then
 		arch=$(opkg print-architecture 2>/dev/null |
 			awk 'BEGIN{m=0}{if($3>m){m=$3;a=$2}}END{print a}' || true)
@@ -111,10 +107,13 @@ install_via_feed() {
 		die "the downloaded trust key is not a PEM public key -- is the feed published?"
 
 	msg "feed:         $feed_url"
+	fetch "$feed_url" /dev/null ||
+		die "no qwdtt packages for $arch: $feed_url is missing"
 	printf '%s\n' "$feed_url" >"$APK_FEED_LIST"
 
 	msg "apk update"
-	apk update
+	# It fails if any feed does, and ours was checked just above.
+	apk update || warn "apk update could not read every feed; carrying on"
 
 	# --upgrade, because `apk add` is a no-op on a package that is already
 	# installed: without it, re-running this to pick up a new release leaves
@@ -163,10 +162,13 @@ install_via_opkg() {
 	msg "key id:       $keyid"
 
 	msg "feed:         $feed_url"
+	fetch "$feed_url/Packages.gz" /dev/null ||
+		die "no qwdtt packages for $arch: $feed_url/Packages.gz is missing"
 	printf 'src/gz qwdtt %s\n' "$feed_url" >"$OPKG_FEED_CONF"
 
 	msg "opkg update"
-	opkg update
+	# It fails if any feed does, and ours was checked just above.
+	opkg update || warn "opkg update could not read every feed; carrying on"
 
 	msg "installing: $CORE_PKGS"
 	# shellcheck disable=SC2086
