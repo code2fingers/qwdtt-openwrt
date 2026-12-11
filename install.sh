@@ -76,17 +76,11 @@ fetch() { # fetch URL DEST
 	fi
 }
 
-# The router's package architecture, e.g. aarch64_cortex-a53. apk knows it
-# first-hand; the rest are fallbacks in case apk cannot answer.
+# The router's package architecture, e.g. aarch64_cortex-a53. Not from
+# `apk --print-arch`: that prints apk's CPU family, e.g. mipsel for mipsel_24kc.
 detect_pkgarch() {
-	arch=""
-	if command -v apk >/dev/null 2>&1; then
-		arch=$(apk --print-arch 2>/dev/null || true)
-	fi
-	if [ -z "$arch" ]; then
-		arch=$(ubus call system board 2>/dev/null |
-			jsonfilter -e '@.release.arch' 2>/dev/null || true)
-	fi
+	arch=$(ubus call system board 2>/dev/null |
+		jsonfilter -e '@.release.arch' 2>/dev/null || true)
 	if [ -z "$arch" ] && [ -f /etc/openwrt_release ]; then
 		arch=$(sed -n "s/^DISTRIB_ARCH='\(.*\)'/\1/p" /etc/openwrt_release || true)
 	fi
