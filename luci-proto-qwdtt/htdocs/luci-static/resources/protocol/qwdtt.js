@@ -657,6 +657,19 @@ return network.registerProtocol('qwdtt', {
 			_('Connection password, as set on the server.'));
 		o.password = true;
 		o.rmempty = false;
+		/* qwdtt.migrate leaves the password in config_file, where the handler
+		   reads it: such a tunnel saves with the field empty. */
+		o.renderWidget = function(section_id) {
+			var file = uci.get('network', section_id, 'config_file');
+
+			this.optional = !!file;
+			this.placeholder = file ? _('From %s').format(file) : null;
+			return form.Value.prototype.renderWidget.apply(this, arguments);
+		};
+		o.parse = function(section_id) {
+			this.optional = !!uci.get('network', section_id, 'config_file');
+			return form.Value.prototype.parse.apply(this, arguments);
+		};
 
 		o = s.taboption('qwdtt', form.ListValue, 'vk_auth', _('VK access'),
 			withDefault(_('VK Teams'), _('Where the TURN relays come from. On VK Teams the client starts calls of its own as a guest and needs no hash.')));
