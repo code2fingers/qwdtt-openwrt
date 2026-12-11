@@ -53,6 +53,9 @@ msgstr "UDP-порт на 127.0.0.1 для узла WireGuard. У каждого
 msgid "Password"
 msgstr "Пароль"
 
+msgid "From %s"
+msgstr "Из %s"
+
 msgid "Connection password, as set on the server."
 msgstr "Пароль подключения, заданный на сервере."
 
