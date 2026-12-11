@@ -841,6 +841,14 @@ return network.registerProtocol('qwdtt', {
 		o = s.taboption('qwdtt', form.Flag, 'turn_tcp', _('TURN over TCP'),
 			withDefault(_('off'), _('Reach the TURN relay over TCP. Helps where UDP is throttled, e.g. Rostelecom.')));
 
+		/* RAW-IP only: a WireGuard-mode interface fills no table of its own to
+		   put the bypass routes in. */
+		o = s.taboption('qwdtt', form.Value, 'bypass_file', _('Bypass list'),
+			_('File of networks routed around the tunnel over the WAN, one IPv4 address or CIDR per line. Read when the tunnel comes up. An example list: %s.')
+				.format('/usr/share/qwdtt/bypass-example.txt'));
+		o.placeholder = '/etc/qwdtt-bypass.txt';
+		o.depends('mode', 'rawtun');
+
 		/* Last on the tab: it is the only setting here that writes a section of
 		   its own rather than a value. RAW-IP only, and not merely as tidiness:
 		   a WireGuard-mode interface adds no route of its own, so a rule

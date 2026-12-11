@@ -72,7 +72,8 @@ function load(uci, formvalues) {
 			const o = {
 				enabled: '1', disabled: '0', section,
 				optName: name, title, description: desc, labels: {},
-				value(key, label) { this.labels[key] = label; }, depends() {}
+				value(key, label) { this.labels[key] = label; },
+				deps: [], depends(key, value) { this.deps.push([ key, value ]); }
 			};
 			opts[name] = o;
 			return o;
@@ -302,6 +303,19 @@ function check(what, got, want) {
 		check('the worker ceiling falls back to the saved hashes when the field is absent',
 			opts.workers.validate('qwdtt0', '108'), true);
 	}
+}
+
+// --- the bypass list --------------------------------------------------------
+// Its routes go into the tunnel's own table, which only a RAW-IP tunnel fills.
+{
+	const uci = makeUci();
+	uci.add('network', 'interface', 'qwdtt0');
+	const opts = load(uci, {});
+	check('the bypass list is a RAW-IP setting',
+		opts.bypass_file.deps, [ [ 'mode', 'rawtun' ] ]);
+	check('the example it names is the one the package installs',
+		fs.readFileSync('qwdtt-client/Makefile', 'utf8')
+			.includes('$(1)/usr/share/qwdtt/bypass-example.txt'), true);
 }
 
 // --- the editor may render the same section twice -------------------------

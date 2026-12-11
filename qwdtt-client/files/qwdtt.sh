@@ -167,6 +167,7 @@ proto_qwdtt_init_config() {
 	proto_config_add_int     "rate_up"
 	proto_config_add_boolean "no_dtls"
 	proto_config_add_boolean "turn_tcp"
+	proto_config_add_string  "bypass_file"
 }
 
 # The two shapes a qWDTT tunnel comes in, which differ in what the interface
