@@ -15,6 +15,8 @@
 config_load network
 config_get_bool defaultroute "$INTERFACE" defaultroute 1
 config_get_bool peerdns "$INTERFACE" peerdns 1
+config_get ip4table "$INTERFACE" ip4table
+config_get bypass_file "$INTERFACE" bypass_file
 
 [ -z "$MTU" ] || ip link set dev "$DEVICE" mtu "$MTU"
 
@@ -25,6 +27,13 @@ proto_add_ipv4_address "$IPADDR" 16
 
 if [ "$defaultroute" = 1 ]; then
 	proto_add_ipv4_route 0.0.0.0 0
+fi
+# Only in a table of the tunnel's own: in main a throw would end the lookup
+# for the router itself, with nothing after it to carry the packet.
+if [ -n "$ip4table" ]; then
+	/lib/netifd/qwdtt-bypass.sh "$ip4table" "$bypass_file"
+elif [ -n "$bypass_file" ]; then
+	logger -t qwdtt "network.$INTERFACE: bypass_file needs ip4table, the list is not applied"
 fi
 if [ "$peerdns" = 1 ]; then
 	for server in $DNS; do

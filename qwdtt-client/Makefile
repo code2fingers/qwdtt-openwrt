@@ -72,6 +72,12 @@ define Package/qwdtt-client/install
 	$(INSTALL_BIN) ./files/qwdtt-up.sh $(1)/lib/netifd/qwdtt-up.sh
 	$(INSTALL_BIN) ./files/qwdtt-relay-up.sh $(1)/lib/netifd/qwdtt-relay-up.sh
 	$(INSTALL_BIN) ./files/qwdtt-error.sh $(1)/lib/netifd/qwdtt-error.sh
+	$(INSTALL_BIN) ./files/qwdtt-bypass.sh $(1)/lib/netifd/qwdtt-bypass.sh
+	$(INSTALL_DIR) $(1)/usr/share/qwdtt
+	$(INSTALL_DATA) ./files/bypass-example.txt $(1)/usr/share/qwdtt/bypass-example.txt
+	# The copy of the list an operator keeps, which sysupgrade would drop.
+	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
+	$(INSTALL_DATA) ./files/qwdtt.keep $(1)/lib/upgrade/keep.d/qwdtt-client
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	# Before the firewall one, so the zone's network list sees the interfaces
 	# the conversion has just written.

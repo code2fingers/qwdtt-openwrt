@@ -186,6 +186,9 @@ jobs:
       - name: config conversion
         run: sh qwdtt-client/tests/migrate.sh
 
+      - name: bypass routes
+        run: sh qwdtt-client/tests/bypass.sh
+
       - name: LuCI translations
         run: node luci-proto-qwdtt/tests/po.js
 
