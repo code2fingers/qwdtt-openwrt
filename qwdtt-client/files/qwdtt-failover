@@ -1,0 +1,107 @@
+#!/bin/sh
+# Brings a RAW-IP tunnel up under restricted access, when the internet is gone
+# but VK still answers, and down again once the internet is back.
+# The probes leave through the main table, so the tunnel never makes the WAN
+# look healthy. touch /tmp/qwdtt-failover.force fakes an outage.
+
+# Both overridable so the tests can run it away from a router.
+DIR="${QWDTT_FAILOVER_DIR:-/tmp}"
+INITD="${QWDTT_FAILOVER_INITD:-/etc/init.d}"
+FORCE="$DIR/qwdtt-failover.force"
+STATE="$DIR/qwdtt-failover.state"
+T=6
+
+get() { v=$(uci -q get "qwdtt-failover.main.$1") && [ -n "$v" ] && echo "$v" || echo "$2"; }
+
+IFACE=$(get interface qwdtt0)
+INTERVAL=$(get interval 20)
+FAIL_N=$(get fail_count 3)
+OK_N=$(get ok_count 3)
+DOWN_N=$(get down_count 6)
+LOGF=$(get log_file '')
+PAUSE=$(get pause_service '')
+
+log() {
+	logger -t qwdtt-failover "$*"
+	[ -n "$LOGF" ] || return 0
+	echo "$(date '+%F %T') $*" >> "$LOGF"
+	# Kept short: it is on flash and only events are written to it.
+	[ "$(wc -l < "$LOGF")" -le 600 ] || { tail -n 300 "$LOGF" > "$LOGF.tmp" && mv "$LOGF.tmp" "$LOGF"; }
+}
+
+# The internet is there if any of these sites opens: restricted access blocks
+# them all.
+# The content is checked too: a stub page in place of the site is a failure.
+probe_inet() {
+	[ -e "$FORCE" ] && return 1
+	wget -q -T $T -O - https://1.1.1.1/cdn-cgi/trace 2>/dev/null | grep -q '^h=1.1.1.1' && return 0
+	wget -q -T $T -O - http://detectportal.firefox.com/success.txt 2>/dev/null | grep -q '^success' && return 0
+	r=$(wget -q -T $T -O - http://connectivitycheck.gstatic.com/generate_204 2>/dev/null) && [ -z "$r" ] && return 0
+	return 1
+}
+
+# api.vk.com rather than vk.com, which answers a router with a redirect and
+# then a timeout. 8 is an HTTP error, which still means the server answered.
+probe_vk() {
+	wget -q -T $T -O /dev/null https://api.vk.com/method/utils.getServerTime 2>/dev/null
+	case $? in 0|8) return 0 ;; esac
+	return 1
+}
+
+tun_up() { ifstatus "$IFACE" 2>/dev/null | grep -q '"up": true'; }
+
+# Services that would steer the LAN elsewhere while the tunnel carries it, a
+# proxy for instance. Started again only if enabled at boot.
+pause_stop() {
+	for s in $PAUSE; do
+		[ -x "$INITD/$s" ] || continue
+		log "stopping $s while $IFACE carries the LAN"
+		"$INITD/$s" stop >/dev/null 2>&1
+	done
+}
+pause_start() {
+	for s in $PAUSE; do
+		[ -x "$INITD/$s" ] && "$INITD/$s" enabled || continue
+		log "starting $s again"
+		"$INITD/$s" start >/dev/null 2>&1
+	done
+}
+
+mode=normal fails=0 oks=0 downs=0
+ifdown "$IFACE" 2>/dev/null
+log "start: normal mode, $IFACE down"
+
+while :; do
+	if probe_inet; then inet=1; else inet=0; fi
+	if [ $mode = normal ]; then
+		if [ $inet = 1 ]; then fails=0; else fails=$((fails + 1)); fi
+		if [ $fails -ge "$FAIL_N" ]; then
+			if probe_vk; then
+				log "no internet for $fails checks, VK answers: ifup $IFACE"
+				pause_stop
+				ifup "$IFACE"; mode=tunnel oks=0 downs=0
+			elif [ $((fails % 15)) = "$FAIL_N" ]; then
+				log "no internet and no VK either, the tunnel would not help"
+			fi
+		fi
+	else
+		# Something else can take the tunnel down - a network restart from
+		# cron, a client that exited - and the mode would stay tunnel with no
+		# tunnel. Not at once: bringing it up takes up to a minute, and an
+		# early ifup would restart it.
+		if tun_up; then downs=0; else downs=$((downs + 1)); fi
+		if [ $downs -ge "$DOWN_N" ]; then
+			log "$IFACE has been down for $downs checks in tunnel mode: ifup $IFACE"
+			ifup "$IFACE"; downs=0
+		fi
+		if [ $inet = 1 ]; then oks=$((oks + 1)); else oks=0; fi
+		if [ $oks -ge "$OK_N" ]; then
+			log "internet back for $oks checks: ifdown $IFACE"
+			ifdown "$IFACE"; mode=normal fails=0 downs=0
+			pause_start
+		fi
+	fi
+	tun_up && t=up || t=down
+	echo "$(date '+%F %T') mode=$mode inet=$inet fails=$fails oks=$oks downs=$downs tunnel=$t" > "$STATE"
+	sleep "$INTERVAL"
+done
