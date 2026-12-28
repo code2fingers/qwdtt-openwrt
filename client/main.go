@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"golang.org/x/crypto/chacha20poly1305"
 )
 
 // CaptchaResultChan carries the captcha token from an external solver (WebView)
@@ -191,7 +193,7 @@ func main() {
 	if obfsDefault == "" {
 		obfsDefault = "audio"
 	}
-	obfsMode := flag.String("obfs", obfsDefault, "obfuscation mode (audio/video)")
+	obfsMode := flag.String("obfs", obfsDefault, "obfuscation mode (audio/video/unified)")
 	teamsCache := flag.String("teams-cache", "", "file for cached VK Teams TURN credentials (only with -vk-auth teams)")
 	checkHashes := flag.Bool("check-hashes", false, "check the VK hashes, then exit")
 	modeDefault := "vpn"
@@ -371,10 +373,14 @@ func main() {
 		log.Fatal("[CLIENT] -password or QWDTT_PASSWORD is required: every packet is sealed with a key derived from it")
 	}
 
-	// Built once here: every packet is sealed with it.
-	wrapAEAD, err := deriveWrapAEAD(*connPassword)
+	wrapKey, err := deriveWrapKey(*connPassword)
 	if err != nil {
 		log.Fatalf("[CLIENT] WRAP key derive: %v", err)
+	}
+	// Built once here: every packet is sealed with it.
+	wrapAEAD, err := chacha20poly1305.New(wrapKey)
+	if err != nil {
+		log.Fatalf("[CLIENT] WRAP cipher: %v", err)
 	}
 
 	// Worker limit
@@ -433,6 +439,7 @@ func main() {
 		Host:         *host,
 		Port:         *port,
 		Hashes:       hashes,
+		WrapKey:      wrapKey,
 		WrapAEAD:     wrapAEAD,
 		ObfsMode:     normalizeObfsMode(*obfsMode),
 		NoDTLS:       *noDTLS,

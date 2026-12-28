@@ -4,15 +4,27 @@ import (
 	"bytes"
 	"crypto/cipher"
 	"testing"
+
+	"golang.org/x/crypto/chacha20poly1305"
 )
+
+func testKey(t testing.TB, password string) ([]byte, cipher.AEAD) {
+	t.Helper()
+	key, err := deriveWrapKey(password)
+	if err != nil {
+		t.Fatalf("deriveWrapKey: %v", err)
+	}
+	aead, err := chacha20poly1305.New(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key, aead
+}
 
 func testAEAD(t testing.TB, password string) cipher.AEAD {
 	t.Helper()
-	a, err := deriveWrapAEAD(password)
-	if err != nil {
-		t.Fatalf("deriveWrapAEAD: %v", err)
-	}
-	return a
+	_, aead := testKey(t, password)
+	return aead
 }
 
 // A change to the wire format is not a local matter: the server and every
@@ -21,7 +33,7 @@ func testAEAD(t testing.TB, password string) cipher.AEAD {
 func TestObfsRoundTrip(t *testing.T) {
 	aead := testAEAD(t, "a connection password")
 
-	for _, mode := range []string{"audio", "video"} {
+	for _, mode := range []string{"audio", "video", "unified"} {
 		cfg := NewObfsConfig(mode)
 		state := NewObfsState()
 		dst := make([]byte, readBufSize)
@@ -94,9 +106,15 @@ func TestObfsRejectsAnotherKey(t *testing.T) {
 // has to be refused rather than panic.
 func TestObfsUnwrapRejectsJunk(t *testing.T) {
 	aead := testAEAD(t, "a connection password")
-	good, err := obfsWrapPacket(aead, []byte("hello"), NewObfsConfig("audio"), NewObfsState())
-	if err != nil {
-		t.Fatal(err)
+	cfg, state := NewObfsConfig("audio"), NewObfsState()
+	var good []byte
+	// The padding cases rewrite the last byte, which in an unpadded packet is
+	// the tag's, and a tag byte that already held the value would still open.
+	for good == nil || good[0]&0x20 == 0 {
+		var err error
+		if good, err = obfsWrapPacket(aead, []byte("hello"), cfg, state); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	cases := map[string][]byte{
