@@ -177,8 +177,7 @@ install_via_opkg() {
 	# without this a re-run to pick up a new release leaves the old version
 	# in place. It runs second because `opkg upgrade` needs them installed.
 	# shellcheck disable=SC2086
-	opkg upgrade $CORE_PKGS ||
-		warn "opkg upgrade reported a problem; see its output above"
+	opkg upgrade $CORE_PKGS
 
 	if [ "$WANT_I18N" = 1 ]; then
 		opkg install "$I18N_PKG" ||
