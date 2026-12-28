@@ -243,7 +243,7 @@ refusal() {
 	fail=1
 }
 
-SECTIONS="$SECTIONS noserver nohash nopass waytoolongfortun mainte twin loose nodevice sleeper waker"
+SECTIONS="$SECTIONS noserver nohash nopass waytoolongfortun mainte mainmain main254 twin loose nodevice sleeper waker"
 
 set_cfg noserver.proto qwdtt
 set_cfg noserver.ip4table 51822
@@ -281,6 +281,13 @@ set_cfg mainte.peer_host vpn5.example
 set_cfg mainte.password p5
 set_cfg mainte.hash fff
 refusal "a default route with no table to put it in" mainte MISSING_IP4TABLE
+for table in main 254; do
+	set_cfg "main$table.proto" qwdtt
+	set_cfg "main$table.ip4table" "$table"
+	set_cfg "main$table.peer_host" vpn5.example
+	set_cfg "main$table.password" p5
+	refusal "a default route into table $table" "main$table" MISSING_IP4TABLE
+done
 
 # Unless there is no default route to misplace, which is the split-tunnel case:
 # the operator writes the routes and the table is theirs to choose.

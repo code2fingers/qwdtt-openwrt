@@ -265,17 +265,20 @@ proto_qwdtt_setup() {
 	}
 	# A wireguard-mode tunnel adds no route of its own, so this one is about
 	# the RAW-IP shape alone.
-	if [ "$mode" = rawtun ]; then
+	if [ "$mode" = rawtun ] && [ "$defaultroute" = 1 ]; then
 		# The client reaches its VK TURN relays over the WAN, so a default route
 		# into the tunnel in the main table would send the tunnel's own transport
 		# through the tunnel. Refusing is the kinder failure: the alternative takes
-		# the router's WAN with it and leaves nothing to diagnose from.
-		[ "$defaultroute" = 0 ] || [ -n "$ip4table" ] || {
-			logger -t qwdtt "network.$config: set ip4table, or the default route into the tunnel would carry the client's own traffic to VK"
+		# the router's WAN with it and leaves nothing to diagnose from. No table,
+		# main and 254 all name the main table.
+		case "$ip4table" in
+		''|main|254)
+			logger -t qwdtt "network.$config: set ip4table to a table of its own, or the default route into the tunnel would carry the client's own traffic to VK"
 			proto_notify_error "$config" "MISSING_IP4TABLE"
 			proto_block_restart "$config"
 			return 1
-		}
+			;;
+		esac
 	fi
 
 	# The server knows the tunnel by this and nothing else, so there is no
