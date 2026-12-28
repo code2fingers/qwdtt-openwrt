@@ -73,9 +73,6 @@ define Package/qwdtt-client/install
 	$(INSTALL_BIN) ./files/qwdtt-relay-up.sh $(1)/lib/netifd/qwdtt-relay-up.sh
 	$(INSTALL_BIN) ./files/qwdtt-error.sh $(1)/lib/netifd/qwdtt-error.sh
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
-	# Before the firewall one, so the zone's network list sees the interfaces
-	# the conversion has just written.
-	$(INSTALL_BIN) ./files/qwdtt.migrate $(1)/etc/uci-defaults/98-qwdtt-netifd
 	$(INSTALL_BIN) ./files/qwdtt.defaults $(1)/etc/uci-defaults/99-qwdtt
 endef
 
