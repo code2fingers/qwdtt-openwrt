@@ -119,6 +119,9 @@ msgstr "аудио"
 msgid "video"
 msgstr "видео"
 
+msgid "audio + video"
+msgstr "аудио + видео"
+
 msgid "Captcha mode"
 msgstr "Режим капчи"
 

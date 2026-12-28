@@ -807,6 +807,7 @@ return network.registerProtocol('qwdtt', {
 			withDefault(_('audio'), _('What the tunnel is disguised as inside the VK call.')));
 		o.value('audio', _('audio'));
 		o.value('video', _('video'));
+		o.value('unified', _('audio + video'));
 		o.default = 'audio';
 
 		o = s.taboption('qwdtt', form.ListValue, 'captcha_mode', _('Captcha mode'),
