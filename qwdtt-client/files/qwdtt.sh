@@ -37,9 +37,7 @@ qwdtt_claim() {
 	config_get proto "$section" proto
 	[ "$proto" = qwdtt ] || return 0
 	# A disabled tunnel never connects, so it cannot flap the server, so it
-	# must not reserve its device_id against one that would. The migration
-	# makes this reachable: it writes device_id=openwrt for every legacy
-	# section that had none, so an enabled and a disabled tunnel can share one.
+	# must not reserve its device_id against one that would.
 	config_get_bool disabled "$section" disabled 0
 	[ "$disabled" = 0 ] || return 0
 	config_get id "$section" device_id

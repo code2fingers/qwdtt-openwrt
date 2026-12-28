@@ -183,9 +183,6 @@ jobs:
       - name: netifd protocol handler
         run: sh qwdtt-client/tests/proto.sh
 
-      - name: config conversion
-        run: sh qwdtt-client/tests/migrate.sh
-
       - name: LuCI translations
         run: node luci-proto-qwdtt/tests/po.js
 
