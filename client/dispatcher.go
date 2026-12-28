@@ -99,7 +99,7 @@ type WorkerSlot struct {
 }
 
 type Dispatcher struct {
-	tunDroppedCount uint64
+	tunDroppedCount atomic.Uint64
 
 	localConn     net.PacketConn
 	tunFile       *os.File // not nil in -mode rawtun: raw IP packets instead of the local WG loopback
@@ -453,7 +453,7 @@ func (d *Dispatcher) readLoop() {
 			d.rrCount = 0
 			putPktBuf(pkt)
 			if d.tunFile != nil {
-				c := atomic.AddUint64(&d.tunDroppedCount, 1)
+				c := d.tunDroppedCount.Add(1)
 				if c == 1 || c%50 == 0 {
 					rawDiagf("readLoop: packet from TUN DROPPED -- all workers are overloaded (dropped in total=%d)", c)
 				}
