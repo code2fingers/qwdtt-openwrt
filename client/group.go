@@ -429,8 +429,9 @@ type TurnParams struct {
 	Host     string
 	Port     string
 	Hashes   []string
-	WrapAEAD cipher.AEAD // Derived from the connection password, nil = disabled
-	ObfsMode string      // "audio" or "video" - RTP masking mode
+	WrapKey  []byte      // Derived from the connection password; pairs the audio and video SSRCs
+	WrapAEAD cipher.AEAD // Built from WrapKey, nil = disabled
+	ObfsMode string      // "audio", "video" or "unified" - RTP masking mode
 	// NoDTLS: skip DTLS and run RTP-obfs AEAD directly over the TURN relay.
 	// Requires a server that can accept direct (DTLS-less) sessions on a
 	// separate port/listener - see server.go -listen-direct.

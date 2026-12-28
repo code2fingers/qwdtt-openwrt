@@ -59,12 +59,13 @@ type obfsDirectConn struct {
 	relay      net.PacketConn
 	peer       net.Addr
 	aead       cipher.AEAD
+	key        []byte
 	cfg        *ObfsConfig
 	writeState *ObfsState
 }
 
 func (c *obfsDirectConn) Read(b []byte) (int, error) {
-	wire := make([]byte, len(b)+80) // RTP header(12) + AEAD tag + padding
+	wire := make([]byte, len(b)+128) // RTP header + AEAD tag + padding
 	for {
 		n, _, err := c.relay.ReadFrom(wire)
 		if err != nil {
@@ -77,6 +78,7 @@ func (c *obfsDirectConn) Read(b []byte) (int, error) {
 		if unwrapErr != nil {
 			continue
 		}
+		c.writeState.follow(wire[:n], c.cfg, c.key, "[DIRECT]")
 		return m, nil
 	}
 }
@@ -383,10 +385,12 @@ func RunSession(
 		// ─── Direct mode: RTP-obfs AEAD straight over the TURN relay, no DTLS ───
 		obfsCfg := NewObfsConfig(tp.ObfsMode)
 		obfsWriteState := NewObfsState()
+		obfsWriteState.OfferExtension()
 		activeConn = &obfsDirectConn{
 			relay:      relay,
 			peer:       peer,
 			aead:       tp.WrapAEAD,
+			key:        tp.WrapKey,
 			cfg:        obfsCfg,
 			writeState: obfsWriteState,
 		}
@@ -402,6 +406,7 @@ func RunSession(
 		if useWrap {
 			dtlsObfsCfg = NewObfsConfig(tp.ObfsMode)
 			obfsWriteState = NewObfsState()
+			obfsWriteState.OfferExtension()
 		}
 
 		relayWg.Add(2)
@@ -415,9 +420,10 @@ func RunSession(
 		go func() {
 			defer relayWg.Done()
 			defer sessCancel()
-			// Max incoming: RTP header (12) + AEAD tag (16) + padding.
-			readBufLen := readBufSize + 80
+			// Max incoming: RTP header + AEAD tag (16) + padding.
+			readBufLen := readBufSize + 128
 			buf := make([]byte, readBufLen)
+			who := fmt.Sprintf("[SESSION #%d]", sessionID)
 			plain := make([]byte, readBufSize)
 			for {
 				n, _, readErr := relay.ReadFrom(buf)
@@ -435,6 +441,7 @@ func RunSession(
 						log.Printf("[SESSION #%d] OBFS unwrap: %v (n=%d)", sessionID, wrapErr, n)
 						continue
 					}
+					obfsWriteState.follow(payload, dtlsObfsCfg, tp.WrapKey, who)
 					payload = plain[:m]
 				}
 				if atomic.CompareAndSwapUint32(&firstWrapUp, 0, 1) {
