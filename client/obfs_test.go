@@ -106,9 +106,15 @@ func TestObfsRejectsAnotherKey(t *testing.T) {
 // has to be refused rather than panic.
 func TestObfsUnwrapRejectsJunk(t *testing.T) {
 	aead := testAEAD(t, "a connection password")
-	good, err := obfsWrapPacket(aead, []byte("hello"), NewObfsConfig("audio"), NewObfsState())
-	if err != nil {
-		t.Fatal(err)
+	cfg, state := NewObfsConfig("audio"), NewObfsState()
+	var good []byte
+	// The padding cases rewrite the last byte, which in an unpadded packet is
+	// the tag's, and a tag byte that already held the value would still open.
+	for good == nil || good[0]&0x20 == 0 {
+		var err error
+		if good, err = obfsWrapPacket(aead, []byte("hello"), cfg, state); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	cases := map[string][]byte{

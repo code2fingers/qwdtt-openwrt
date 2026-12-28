@@ -169,7 +169,9 @@ func TestObfsExtensionHeaderLayout(t *testing.T) {
 		plain := make([]byte, 64)
 		var prevTwcc uint16
 		for i := 0; i < 3; i++ {
+			before := absSendTime(time.Now())
 			wire := mustWrap(t, aead, []byte("extended"), cfg, st)
+			after := absSendTime(time.Now())
 			if wire[0]&^0x20 != 0x90 {
 				t.Fatalf("%s: first byte %#x, want V=2 X=1", mode, wire[0])
 			}
@@ -185,8 +187,8 @@ func TestObfsExtensionHeaderLayout(t *testing.T) {
 			}
 			prevTwcc = twcc
 			abs := uint32(wire[17])<<16 | uint32(wire[18])<<8 | uint32(wire[19])
-			if want := absSendTime(time.Now()); (want-abs)&0xffffff > 1<<12 {
-				t.Fatalf("%s: abs-send-time %#x far from now %#x", mode, abs, want)
+			if (abs-before)&0xffffff > (after-before)&0xffffff {
+				t.Fatalf("%s: abs-send-time %#x outside the wrap's %#x..%#x", mode, abs, before, after)
 			}
 			m, err := obfsUnwrapPacket(aead, wire, plain)
 			if err != nil || string(plain[:m]) != "extended" {
@@ -212,6 +214,7 @@ func TestObfsExtensionTimestampsFollowClock(t *testing.T) {
 		}
 		st.EnableExtension()
 		first := mustWrap(t, aead, []byte("x"), cfg, st)
+		start := time.Now()
 		ts0 := binary.BigEndian.Uint32(first[4:8])
 		if int32(ts0-lastLegacy) <= 0 {
 			t.Fatalf("%s: timestamp went back on switch: %d -> %d", tc.mode, lastLegacy, ts0)
@@ -229,7 +232,6 @@ func TestObfsExtensionTimestampsFollowClock(t *testing.T) {
 			}
 			prev = ts
 		}
-		start := time.Now()
 		time.Sleep(200 * time.Millisecond)
 		wire := mustWrap(t, aead, []byte("x"), cfg, st)
 		elapsed := time.Since(start).Seconds()
@@ -526,6 +528,9 @@ func TestUnifiedClientSplitsStreamsOnlyWhenServerAnnounces(t *testing.T) {
 			}
 			wire := readFromClient(t, server)
 			ssrcs[binary.BigEndian.Uint32(wire[8:12])] = true
+			if tc.ext && wire[0]&0x10 == 0 {
+				t.Fatalf("%s: packet %d sent without extension", tc.name, i)
+			}
 			if !tc.ext {
 				if wire[0]&0x10 != 0 {
 					t.Fatalf("%s: extension sent to a released server", tc.name)
