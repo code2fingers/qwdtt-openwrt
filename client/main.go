@@ -605,7 +605,7 @@ func main() {
 					// a bad RAWCONF; and the -netifd branch hands ip and mtu
 					// straight to the up-script, which does not check them, while
 					// configure() would reject them only once the device exists.
-					if net.ParseIP(ip).To4() == nil || mtu < 576 || mtu > 9000 {
+					if net.ParseIP(ip).To4() == nil || mtu < 576 || mtu > readBufSize {
 						log.Printf("[RAW] Invalid RAWCONF from the server: ip=%q mtu=%d", ip, mtu)
 						cancel()
 						return
@@ -647,12 +647,6 @@ func main() {
 				}
 				finalConf = strings.Join(newLines, "\n")
 			}
-			fmt.Println()
-			fmt.Println("╔══════════════ WireGuard config ══════════════╗")
-			for _, line := range strings.Split(finalConf, "\n") {
-				fmt.Printf("║ %-44s ║\n", line)
-			}
-			fmt.Println("╚══════════════════════════════════════════════╝")
 			confPath := netifdWGConfPath()
 			if err := os.WriteFile(confPath, []byte(finalConf+"\n"), 0600); err != nil {
 				log.Printf("[CONFIG] Error saving: %v", err)

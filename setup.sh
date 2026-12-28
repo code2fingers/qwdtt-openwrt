@@ -304,8 +304,6 @@ port=$(get peer_port)
 lport=$(get listen_port)
 pass=$(get password)
 hashes=$(get 'hashes[*]')
-[ -n "$hashes" ] || [ "$NEW" = 0 ] ||
-	die "$(L 'the link carries no VK call hash, and a new tunnel needs one.' 'в ссылке нет хеша звонка VK, а новому туннелю он нужен.')"
 
 existing=" $(uci -q get "network.$IFACE.hash" || true) "
 added=0
