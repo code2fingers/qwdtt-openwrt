@@ -558,21 +558,20 @@ func TestAudioClientIgnoresDualAnnouncement(t *testing.T) {
 func TestObfsAudioTimestampsFollowOpusFrames(t *testing.T) {
 	_, aead, cfg, st := testObfs(t, "audio")
 	st.EnableExtension()
-	first := mustWrap(t, aead, []byte("x"), cfg, st)
-	ts0 := binary.BigEndian.Uint32(first[4:8])
-	frames := map[uint32]bool{}
-	deadline := time.Now().Add(150 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		wire := mustWrap(t, aead, []byte("x"), cfg, st)
-		ts := binary.BigEndian.Uint32(wire[4:8])
-		if (ts-ts0)%obfsOpusFrameTicks != 0 {
-			t.Fatalf("timestamp step %d is not a multiple of %d", ts-ts0, obfsOpusFrameTicks)
-		}
-		frames[ts] = true
-		time.Sleep(2 * time.Millisecond)
+	wholeFrames := func(d time.Duration) uint32 {
+		ticks := uint32(d * 48000 / time.Second)
+		return ticks - ticks%obfsOpusFrameTicks
 	}
-	if len(frames) < 4 || len(frames) > 10 {
-		t.Fatalf("%d distinct frames over 150ms", len(frames))
+	const ago = 150 * time.Millisecond
+	start := time.Now().Add(-ago)
+	st.mu.Lock()
+	st.extStart = start
+	st.mu.Unlock()
+	wire := mustWrap(t, aead, []byte("x"), cfg, st)
+	elapsed := time.Since(start)
+	got := binary.BigEndian.Uint32(wire[4:8]) - st.extBase
+	if got%obfsOpusFrameTicks != 0 || got < wholeFrames(ago) || got > wholeFrames(elapsed) {
+		t.Fatalf("timestamp %d ticks after %v, want a whole frame from %d to %d", got, elapsed, wholeFrames(ago), wholeFrames(elapsed))
 	}
 }
 
