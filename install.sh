@@ -205,7 +205,6 @@ Next steps
        uci set network.qwdtt0.peer_port='56003'
        uci set network.qwdtt0.device_id='DEVICE_ID'
        uci set network.qwdtt0.password='CONNECTION_PASSWORD'
-       uci add_list network.qwdtt0.hash='VK_CALL_HASH'
 
   2. Send the LAN into it:
 
@@ -219,7 +218,7 @@ Next steps
   A second tunnel is another interface, with its own ip4table and its own
   rule saying which traffic it carries.
 
-  The password and hashes are secrets -- do not publish or share them.
+  The password is a secret -- do not publish or share it.
 EOF
 }
 
